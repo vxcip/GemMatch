@@ -35,3 +35,33 @@ enable_testing()
 add_test(NAME gem_regression COMMAND gem_tests --core)
 add_test(NAME gem_boards COMMAND gem_tests --boards boards.txt)
 add_test(NAME gem_showcase COMMAND gem_tests --showcase)
+
+# B 组交互逻辑保持为 C11，不依赖图形库，可独立测试。
+add_library(gem_ui STATIC ui.c ui.h)
+target_link_libraries(gem_ui PUBLIC gem)
+if(MSVC)
+    target_compile_options(gem_ui PRIVATE /utf-8 /W4)
+endif()
+
+# 窗口和资源只在 Windows 构建。只有 GDI+ 绘图适配层使用 C++。
+option(GEM_BUILD_GUI "Build the Windows game window" ON)
+if(WIN32 AND GEM_BUILD_GUI)
+    enable_language(CXX)
+    enable_language(RC)
+    add_executable(gem_gui WIN32 win_main.c draw.cpp draw.h assets.rc)
+    set_target_properties(gem_gui PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED YES)
+    target_link_libraries(gem_gui PRIVATE gem_ui gdiplus shlwapi user32 gdi32)
+    if(MSVC)
+        target_compile_options(gem_gui PRIVATE "$<$<COMPILE_LANGUAGE:C,CXX>:/utf-8;/W4>")
+    elseif(MINGW)
+        # 让 exe 可单独分发，无需额外安装 MinGW 运行库。
+        target_link_options(gem_gui PRIVATE -static)
+    endif()
+endif()
+
+add_executable(gem_ui_tests ui_tests.c)
+target_link_libraries(gem_ui_tests PRIVATE gem_ui)
+if(MSVC)
+    target_compile_options(gem_ui_tests PRIVATE /utf-8 /W4)
+endif()
+add_test(NAME gem_interaction COMMAND gem_ui_tests)

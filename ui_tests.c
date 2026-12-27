@@ -1,0 +1,185 @@
+#include "ui.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(test) do { if (!(test)) { \
+    fprintf(stderr,"ui_tests.c:%d: %s\n",__LINE__,#test); exit(EXIT_FAILURE); \
+} } while (0)
+
+static int x(int col) { return GRID_X+(col-1)*TILE+TILE/2; }
+static int y(int row) { return GRID_Y+(row-1)*TILE+TILE/2; }
+static void click(UI *u, int row, int col)
+{
+    ui_press(u,x(col),y(row));
+    ui_release(u,x(col),y(row));
+}
+
+static void same(const State *a, const State *b)
+{
+    CHECK(a->score==b->score && a->seed==b->seed);
+    CHECK(!memcmp(a->cell,b->cell,sizeof a->cell));
+}
+
+static void stable_frame(const UI *u)
+{
+    Frame f;
+    ui_frame(u,&f);
+    CHECK(f.count==CELLS && f.score==u->game.now.score);
+    CHECK(f.steps==u->game.history.top);
+    for (int i=0;i<CELLS;++i) {
+        Jewel p=f.pieces[i];
+        CHECK(p.row==i/N && p.col==i%N && p.scale==1 && p.burst==0);
+        CHECK(p.color==u->game.now.cell[i/N][i%N]);
+    }
+}
+
+static void inputs(void)
+{
+    UI u;
+    ui_init(&u,CLASSIC);
+    State start=u.game.now;
+    CHECK(!ui_enabled(&u,UNDO));
+    ui_hover(&u,GRID_X-1,GRID_Y);
+    CHECK(!ui_inside(u.hover));
+    ui_hover(&u,GRID_X+N*TILE,GRID_Y);
+    CHECK(!ui_inside(u.hover));
+    ui_hover(&u,GRID_X+N*TILE-1,GRID_Y+N*TILE-1);
+    CHECK(u.hover.row==N-1 && u.hover.col==N-1);
+    click(&u,1,1);
+    CHECK(u.phase==SELECTED);
+    click(&u,1,1);
+    CHECK(u.phase==IDLE);
+    click(&u,1,1);
+    click(&u,2,2);
+    CHECK(u.phase==SELECTED && u.notice==RESELECTED);
+    ui_cancel(&u);
+    ui_press(&u,x(3),y(3));
+    ui_release(&u,-1,-1);
+    CHECK(u.phase==IDLE);
+    ui_press(&u,x(3),y(3));
+    ui_unpress(&u);
+    ui_release(&u,x(3),y(4));
+    CHECK(u.phase==IDLE);
+    Box h=ui_buttons[HINT];
+    ui_press(&u,h.x+2,h.y+2);
+    ui_release(&u,h.x-1,h.y);
+    CHECK(u.notice!=ADVICE);
+    ui_press(&u,h.x+2,h.y+2);
+    ui_release(&u,h.x+2,h.y+2);
+    CHECK(u.notice==ADVICE && u.best_count>0);
+    same(&start,&u.game.now);
+    CHECK(u.game.history.top==0);
+    ui_cancel(&u);
+    ui_press(&u,x(3),y(3));
+    ui_release(&u,x(3),y(4));
+    CHECK(u.phase==SWAP);
+    ui_advance(&u,5000);
+    CHECK(u.game.now.score==90 && u.chains[1]==3);
+    State end=u.game.now;
+    ui_action(&u,UNDO);
+    same(&start,&u.game.now);
+    CHECK(u.notice==UNDONE);
+    ui_key(&u,0,0);
+    ui_key(&u,-1,0); /* 拖动结束时光标在第 4 行，向上交换回放同一步。 */
+    ui_key(&u,0,0);
+    ui_advance(&u,5000);
+    same(&end,&u.game.now);
+    ui_action(&u,SHOWCASE);
+    CHECK(u.game.now.seed==1 && u.mode==SHOWCASE && !u.game.history.top);
+    ui_action(&u,CLASSIC);
+    same(&start,&u.game.now);
+    puts("PASS pointer, keyboard, bounds, selection, drag, hint, undo, replay, modes");
+}
+
+/* 按同盘测试输入.txt 的次序逐一模拟鼠标。 */
+static void showcase(void)
+{
+    const int cases[][5]={
+        {3,3,3,4,30},{4,2,5,2,90},{4,5,5,5,40},{4,3,5,3,50},{5,5,5,6,50},
+        {1,1,1,2,30},{6,4,6,5,30},{1,1,2,1,30},{4,6,5,6,30},
+        {1,3,1,4,0},{6,1,6,2,0},{2,1,3,1,0},{2,6,3,6,0},{3,3,4,3,0},
+        {3,4,3,5,0},{5,2,5,3,0}
+    };
+    UI u;
+    ui_init(&u,SHOWCASE);
+    State fresh=u.game.now;
+    for (size_t i=0;i<sizeof cases/sizeof *cases;++i) {
+        const int *a=cases[i];
+        ui_action(&u,RESTART);
+        same(&fresh,&u.game.now);
+        click(&u,a[0],a[1]);
+        click(&u,a[2],a[3]);
+        CHECK(u.phase==SWAP);
+        Frame f;
+        ui_frame(&u,&f);
+        CHECK(!f.score && !f.steps);
+        int phases=0, ticks=0;
+        int64_t previous=0;
+        while (ui_busy(&u)) {
+            CHECK(++ticks<300);
+            phases |= 1 << u.phase;
+            Phase was=u.phase;
+            for (int b=CLASSIC;b<BUTTON_END;++b) {
+                CHECK(!ui_enabled(&u,(Button)b));
+                ui_action(&u,(Button)b);
+            }
+            ui_cancel(&u);
+            click(&u,1,1);
+            ui_key(&u,0,0);
+            CHECK(u.phase==was && u.mode==SHOWCASE);
+            ui_frame(&u,&f);
+            CHECK(f.score>=previous && f.score<=a[4] && f.count<=CELLS);
+            previous=f.score;
+            if (u.phase==DROPPING) {
+                CHECK(f.score==u.log.frames[u.round].after_clear.score);
+                CHECK(f.count==CELLS-u.log.cleared[u.round]);
+            }
+            if (u.phase==REFILLING) CHECK(f.count==CELLS);
+            ui_advance(&u,17);
+        }
+        CHECK(u.game.now.score==a[4]);
+        CHECK(u.game.history.top==(a[4]>0));
+        if (a[4]) {
+            CHECK(phases==((1<<SWAP)|(1<<CLEARING)|(1<<DROPPING)|(1<<REFILLING)));
+            CHECK(u.chains[1]==(a[4]==90 ? 3 : 1));
+            same(&u.game.now,&u.log.frames[u.log.rounds-1].after_refill);
+        } else {
+            CHECK(phases==((1<<SWAP)|(1<<ROLLBACK)) && u.notice==REJECTED);
+            same(&fresh,&u.game.now);
+        }
+        stable_frame(&u);
+    }
+    puts("PASS 7 showcase groups (16 moves), animation phases, lock and scoring");
+}
+
+static void limits(void)
+{
+    UI u;
+    ui_init(&u,CLASSIC);
+    for (int r=0;r<N;++r)
+        for (int c=0;c<N;++c) u.game.now.cell[r][c]="RGYBP"[(r+c)%5];
+    ui_action(&u,HINT);
+    CHECK(u.notice==NO_MOVES && !ui_enabled(&u,HINT));
+    ui_action(&u,RESTART);
+    u.game.history.top=HISTORY-1;
+    click(&u,3,3);
+    click(&u,4,3);
+    ui_advance(&u,5000);
+    CHECK(u.notice==STACK_FULL && ui_enabled(&u,UNDO));
+    click(&u,2,2);
+    CHECK(u.phase==IDLE);
+    ui_action(&u,UNDO);
+    CHECK(u.notice==UNDONE && u.game.now.score==0);
+    puts("PASS no moves and history limit");
+}
+
+int main(void)
+{
+    inputs();
+    showcase();
+    limits();
+    puts("ALL UI TESTS PASSED");
+    return 0;
+}
+
