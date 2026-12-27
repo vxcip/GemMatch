@@ -293,7 +293,7 @@ void status(Graphics &g,const UI &u)
         case HINT: swprintf(msg,100,L"H  查看首轮消除最多的走法"); break;
         case CLASSIC: swprintf(msg,100,L"C  切换到经典棋盘，分数和历史将重置"); break;
         case SHOWCASE: swprintf(msg,100,L"S  切换到同盘演示，分数和历史将重置"); break;
-        case DEMO: swprintf(msg,100,L"D  切换到十例独立棋盘演示（A01-A10）"); break;
+        case DEMO: swprintf(msg,100,L"D  切换到实例演示（A01-A10）"); break;
         case PREV: swprintf(msg,100,L"←  上一例：A01-A10 循环切换"); break;
         case NEXT: swprintf(msg,100,L"→  下一例：A01-A10 循环切换"); break;
         case UNDO: swprintf(msg,100,L"U  撤销上一步及其全部连消"); break;
@@ -479,7 +479,7 @@ void draw_window(HDC dc,int w,int h,const UI *ui)
         stats(g,f);
         button(g,*ui,CLASSIC,L"经典棋盘");
         button(g,*ui,SHOWCASE,L"同盘演示");
-        button(g,*ui,DEMO,L"十例演示");
+        button(g,*ui,DEMO,L"实例演示");
         if (ui->mode==DEMO) {
             wchar_t cap[64];
             swprintf(cap,64,L"%ls  %d×%d",ui_demo_name(ui),ui->demoRows,ui->demoCols);

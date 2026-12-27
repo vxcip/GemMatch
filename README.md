@@ -15,13 +15,13 @@
 
 - **经典棋盘**：6×6 完整对局，点击/拖拽交换、提示、撤销、重开与模式切换。
 - **同盘演示**：种子 1 的 6×6 布局，S01–S07 七组演示。
-- **十例演示**：A01–A10 独立棋盘，自动播放交换、消除、下落并结算首轮；上一例/下一例循环切换。
+- **实例演示**：A01–A10 独立棋盘，自动播放交换、消除、下落并结算首轮；上一例/下一例循环切换。
 - 核心算法为 C11；交互状态机为 C11；GDI+ 绘图层为 C++14；资源由 `.rc` 编入可执行文件。
 - 附带 `gem_tests`、`gem_ui_tests`，以及保留的控制台 `gem_console`（`s` 预设 / `b` 自填独立棋盘）。
 
 ![第四版经典棋盘](docs/screenshots/v4_classic.jpg)
 
-![第四版十例演示 A01](docs/screenshots/v4_demo_a01.jpg)
+![第四版实例演示 A01](docs/screenshots/v4_demo_a01.jpg)
 
 运行与构建说明见 [docs/V4_FINAL_README.md](docs/V4_FINAL_README.md)。发布页提供源码包：
 
@@ -53,14 +53,14 @@ cmake -S . -B build -DGEM_BUILD_GUI=ON
 cmake --build build --config Release
 ```
 
-在 CLion 中也可以直接打开含 `CMakeLists.txt` 的目录，选择 `gem_gui` 运行。启动后默认进入经典棋盘；顶部模式按钮可切换“经典棋盘 / 同盘演示 / 十例演示”。
+在 CLion 中也可以直接打开含 `CMakeLists.txt` 的目录，选择 `gem_gui` 运行。启动后默认进入经典棋盘；顶部模式按钮可切换“经典棋盘 / 同盘演示 / 实例演示”。
 
-十例演示中：
+实例演示中：
 
 - 点击“上一例 / 下一例”，或演示结束后按 `←` / `→` 循环切换；
 - `R` 重新播放当前预设；A10 为直接扫描；
 - 独立棋盘只演示首轮消除与下落，不补充新宝石；
-- 提示、撤销与手动交换在十例模式下禁用。
+- 提示、撤销与手动交换在实例演示模式下禁用。
 
 只需要 C 语言核心/控制台时：
 
@@ -96,7 +96,7 @@ release/v3-ui-final      第三版成品稳定分支
 iteration/v1-core        V1 固定棋盘核心
 iteration/v2-boards      V2 独立棋盘
 iteration/v3-showcase    V3 同盘演示
-iteration/v4-demos       V4 十例演示与双模式控制台（预研）
+iteration/v4-demos       V4 实例演示与双模式控制台（预研）
 ```
 
 标签：`v1.0`、`v2.0`、`v3.0`、`v3.1-ui`、`v4.0`、`v4.1-ui`。

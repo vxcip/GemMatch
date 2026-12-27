@@ -5,7 +5,7 @@
 | 课程角色 | 主要职责 | 主要文件/目录 | 相关标签 |
 | --- | --- | --- | --- |
 | 核心算法 | 棋盘、匹配、消除、下落、级联、撤销栈、队列、提示树 | `gem.c`、`gem.h`、`boards.c`、`boards.h` | `area/core` |
-| 交互实现 | 选格、交换、动画时钟、提示、撤销、重开、模式切换、十例演示 | `ui.c`、`ui.h`、`presets.c`、`win_main.c`、`draw.cpp` | `area/ui` |
+| 交互实现 | 选格、交换、动画时钟、提示、撤销、重开、模式切换、实例演示 | `ui.c`、`ui.h`、`presets.c`、`win_main.c`、`draw.cpp` | `area/ui` |
 | 工程集成 | CMake、资源嵌入、构建流程、CI、发布包 | `CMakeLists.txt`、`assets.rc`、`.github/workflows` | `area/integration` |
 | 测试与文档 | 测试用例、回归记录、测试报告、版本说明 | `tests.c`、`ui_tests.c`、`results.txt`、`ui-results.txt`、`docs/` | `area/test`、`area/docs` |
 | 项目管理 | 里程碑、Issue、Project 看板、分支/标签、发布与答辩材料 | GitHub Issues、Projects、Releases、`CHANGELOG.md` | `area/docs` |

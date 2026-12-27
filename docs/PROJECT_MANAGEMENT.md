@@ -17,7 +17,7 @@
 | [v3.0 同盘七组演示](https://github.com/vxcip/GemMatch/milestone/3) | Closed | 同盘 S01–S07 |
 | [v3.1 图形界面成品](https://github.com/vxcip/GemMatch/milestone/4) | Closed | GUI 成品、资源、UI 测试与项目管理文档 |
 | [v4.0 十例演示与双模式](https://github.com/vxcip/GemMatch/milestone/5) | Closed | A01–A10 控制台预研 |
-| [v4.1 第四版图形界面成品](https://github.com/vxcip/GemMatch/milestone/7) | Closed | A01–A10 接入 GUI，十例演示模式与 UI 回归 |
+| [v4.1 第四版图形界面成品](https://github.com/vxcip/GemMatch/milestone/7) | Closed | A01–A10 接入 GUI，实例演示模式与 UI 回归 |
 | [v5.0 后续迭代](https://github.com/vxcip/GemMatch/milestone/6) | Open | 音效/特殊宝石、Windows CI |
 
 ## Issue 台账
