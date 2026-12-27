@@ -183,12 +183,106 @@ static void advice(void)
     puts("PASS binary tree: best first round and no legal move");
 }
 
+/* 一行数据表示一步，使用控制台的 1 起算坐标。
+ * 例如 "525354" 依次表示 (5,2)、(5,3)、(5,4)，三格各计一次。
+ * 预期位置独立列出，可以发现“总分对了但消错位置”的问题。 */
+typedef struct {
+    const char *id;
+    int r1, c1, r2, c2;
+    const char *cells[3];
+} DemoCase;
+
+static void same_board_tests(void)
+{
+    static const DemoCase cases[] = {
+        {"01",  3,3,3,4, {"233343"}},
+        {"02",  4,2,5,2, {"525354", "212223", "223242"}},
+        {"03",  4,5,5,5, {"53545556"}},
+        {"04",  4,3,5,3, {"4142434445"}},
+        {"05",  5,5,5,6, {"4553545565"}},
+        {"06a", 1,1,1,2, {"122232"}},
+        {"06b", 6,4,6,5, {"445464"}},
+        {"06c", 1,1,2,1, {"111213"}},
+        {"06d", 4,6,5,6, {"444546"}},
+        {"07a", 1,3,1,4, {NULL}},
+        {"07b", 6,1,6,2, {NULL}},
+        {"07c", 2,1,3,1, {NULL}},
+        {"07d", 2,6,3,6, {NULL}},
+        {"07e", 3,3,4,3, {NULL}},
+        {"07f", 3,4,3,5, {NULL}},
+        {"07g", 5,2,5,3, {NULL}}
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        const DemoCase *t = &cases[i];
+        Game g;
+        Report log;
+        init_showcase(&g);
+        State before = g.now;
+        CHECK(scan(&before).count == 0);
+        Move m = {{t->r1-1, t->c1-1}, {t->r2-1, t->c2-1}};
+        Result result = play(&g, m, &log);
+        if (!t->cells[0]) {
+            CHECK(result == NO_MATCH && log.rounds == 0);
+            CHECK(same(&before, &g.now) && g.history.top == 0);
+        } else {
+            int rounds = t->cells[1] ? 3 : 1;
+            CHECK(result == OK_MOVE && log.rounds == rounds && g.history.top == 1);
+            int score = 0;
+            for (int k = 0; k < rounds; k++) {
+                int marked[N][N] = {0};
+                int count = 0;
+                for (const char *p = t->cells[k]; *p; p += 2) {
+                    int row = p[0] - '1', col = p[1] - '1';
+                    CHECK(row >= 0 && row < N && col >= 0 && col < N);
+                    CHECK(!marked[row][col]);
+                    marked[row][col] = 1;
+                    count++;
+                }
+                const RoundFrames *f = &log.frames[k];
+                for (int row = 0; row < N; row++) {
+                    for (int col = 0; col < N; col++) {
+                        CHECK((f->after_clear.cell[row][col] == '.') == marked[row][col]);
+                    }
+                }
+                score += 10 * count;
+                CHECK(log.cleared[k] == count && f->after_clear.score == score);
+                /* 级联要求下落本身已经产生下一轮，不依赖新填入的宝石。 */
+                if (k + 1 < rounds) CHECK(scan(&f->after_fall).count == 3);
+            }
+            CHECK(g.now.score == score && scan(&g.now).count == 0);
+            CHECK(!memchr(g.now.cell, '.', sizeof g.now.cell));
+            CHECK(undo(&g) && same(&g.now, &before) && g.history.top == 0);
+        }
+        printf("PASS S%s   %d %d %d %d   rounds=%d   gems=%d\n", t->id,
+               t->r1, t->c1, t->r2, t->c2, log.rounds,
+               log.cleared[0] + log.cleared[1] + log.cleared[2]);
+    }
+    /* 与相邻交换后无匹配分开验证：根本不允许交换的坐标应被提前拒绝。 */
+    static const Move illegal[] = {
+        {{2,2},{2,2}}, {{2,2},{3,3}}, {{2,2},{2,4}},
+        {{-1,0},{0,0}}, {{6,0},{5,0}}, {{0,-1},{0,0}}, {{0,6},{0,5}}
+    };
+    for (size_t i = 0; i < sizeof illegal / sizeof illegal[0]; i++) {
+        Game g;
+        Report log;
+        init_showcase(&g);
+        State before = g.now;
+        CHECK(play(&g, illegal[i], &log) == BAD_POS && log.rounds == 0);
+        CHECK(same(&before, &g.now) && g.history.top == 0);
+    }
+    puts("Same board: 7 groups, 16 cases passed + 7 coordinate guards");
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "--showcase") == 0) {
+        same_board_tests();
+        return EXIT_SUCCESS;
+    }
     if (argc == 3 && strcmp(argv[1], "--boards") == 0)
         return test_boards(argv[2]) ? EXIT_SUCCESS : EXIT_FAILURE;
     if (argc != 1 && !(argc == 2 && strcmp(argv[1], "--core") == 0)) {
-        fputs("Usage: gem_tests [--core | --boards FILE]\n", stderr);
+        fputs("Usage: gem_tests [--core | --boards FILE | --showcase]\n", stderr);
         return EXIT_FAILURE;
     }
     static const char one[N][N] = {
@@ -214,7 +308,10 @@ int main(int argc, char **argv)
     structures();
     extra();
     advice();
-    if (argc == 1) CHECK(test_boards("boards.txt"));
+    if (argc == 1) {
+        same_board_tests();
+        CHECK(test_boards("boards.txt"));
+    }
     puts("ALL PASSED");
     return 0;
 }

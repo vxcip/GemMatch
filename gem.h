@@ -53,6 +53,7 @@ int pop(Stack *s, State *out);
 int enqueue(Queue *q, Pos p);
 int dequeue(Queue *q, Pos *out);
 void init(Game *g, uint32_t seed);
+void init_showcase(Game *g);
 Queue scan(const State *s);
 void fall(State *s);
 Result play(Game *g, Move move, Report *report);

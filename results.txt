@@ -7,6 +7,23 @@ PASS circular queue: FIFO, wrap, full board, empty
 PASS vertical runs of 3 to 6 on last column
 PASS full history: rollback and retry
 PASS binary tree: best first round and no legal move
+PASS S01   3 3 3 4   rounds=1   gems=3
+PASS S02   4 2 5 2   rounds=3   gems=9
+PASS S03   4 5 5 5   rounds=1   gems=4
+PASS S04   4 3 5 3   rounds=1   gems=5
+PASS S05   5 5 5 6   rounds=1   gems=5
+PASS S06a   1 1 1 2   rounds=1   gems=3
+PASS S06b   6 4 6 5   rounds=1   gems=3
+PASS S06c   1 1 2 1   rounds=1   gems=3
+PASS S06d   4 6 5 6   rounds=1   gems=3
+PASS S07a   1 3 1 4   rounds=0   gems=0
+PASS S07b   6 1 6 2   rounds=0   gems=0
+PASS S07c   2 1 3 1   rounds=0   gems=0
+PASS S07d   2 6 3 6   rounds=0   gems=0
+PASS S07e   3 3 4 3   rounds=0   gems=0
+PASS S07f   3 4 3 5   rounds=0   gems=0
+PASS S07g   5 2 5 3   rounds=0   gems=0
+Same board: 7 groups, 16 cases passed + 7 coordinate guards
 PASS A01_top_row: 2x3 OK_MOVE 3 gems 30 points
 PASS A02_two_rows: 2x3 OK_MOVE 6 gems 60 points
 PASS A03_vertical: 3x2 OK_MOVE 3 gems 30 points
