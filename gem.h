@@ -38,7 +38,15 @@ typedef struct {
     RoundFrames frames[LIMIT]; /* 与 cleared 使用相同下标，供界面逐轮回放 */
 } Report;
 
-typedef enum { OK_MOVE, BAD_POS, NO_MATCH, FULL_HISTORY, ROUND_LIMIT } Result;
+typedef enum { OK_MOVE, BAD_POS, NO_MATCH, FULL_HISTORY, ROUND_LIMIT, PRE_MATCH } Result;
+
+/* 独立棋盘只结算首轮，不消耗随机数。传入空指针 move 表示直接扫描。 */
+typedef struct {
+    State swapped, cleared, fallen;
+    int count;
+} BoardRound;
+
+Result board_round(const State *s, int rows, int cols, const Move *move, BoardRound *out);
 
 int push(Stack *s, const State *value);
 int pop(Stack *s, State *out);

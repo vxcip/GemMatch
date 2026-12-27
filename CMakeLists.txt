@@ -16,11 +16,14 @@ add_library(gem STATIC gem.c gem.h)
 target_include_directories(gem PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # 控制台游戏和自动测试分别拥有自己的 main 函数。
-add_executable(gem_console main.c)
+add_executable(gem_console main.c boards.c boards.h)
 target_link_libraries(gem_console PRIVATE gem)
 
-add_executable(gem_tests tests.c)
+add_executable(gem_tests tests.c boards.c boards.h)
 target_link_libraries(gem_tests PRIVATE gem)
+
+# CLion 默认从构建目录启动程序，复制数据文件后也可直接运行 gem_tests。
+configure_file(boards.txt boards.txt COPYONLY)
 
 if(MSVC)
     target_compile_options(gem PRIVATE /utf-8 /W4)
@@ -29,4 +32,5 @@ if(MSVC)
 endif()
 
 enable_testing()
-add_test(NAME gem_regression COMMAND gem_tests)
+add_test(NAME gem_regression COMMAND gem_tests --core)
+add_test(NAME gem_boards COMMAND gem_tests --boards boards.txt)

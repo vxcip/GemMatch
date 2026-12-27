@@ -2,7 +2,29 @@
 
 gem.h 定义结构体和接口，gem.c 实现算法，tests.c 是独立测试程序，results.txt 是实际运行输出。源码使用 UTF-8 编码。棋盘为 6×6，颜色为 R、G、Y、B、P。每颗计 10 分，级联逐轮累加。
 
-## 在 CLion 中运行
+## 在 CLion 中自填棋盘
+
+在 CLion 打开含 CMakeLists.txt 的工程文件夹，选 gem_console 运行。把下面五行粘贴进控制台，每行按一次回车。
+
+```text
+b
+2 3
+B R B
+R B G
+1 2 2 2
+```
+
+b 进入一次独立测试。2 3 表示 2 行 3 列，也可写 2*3。每行最多 6 格，共 1～6 行。颜色字母可用大小写，空格可省略。坐标按“行1 列1 行2 列2”输入，行列从 1 开始。交换中列后得到 BBB / RRG，消除后为 ... / RRG，得 30 分。把下排改为 RBR 再试，同一次交换会消除两排，得到 60 分。
+
+已经有三连的棋盘，最后输入 0 0 0 0 可直接扫描。例如 b、3 3、BBB、BBB、BBB、0 0 0 0 分别占一行，实测消除 9 颗共 90 分。交叉共享格只计一次。独立模式展示到首轮下落，点号表示空位。输入 b 可继续下一个独立棋盘。主局的棋盘、随机种子、得分及历史单独保存。
+
+## 如何增改测试集
+
+在项目根目录修改 boards.txt。每例依次填写唯一名称、尺寸、若干行棋盘、交换坐标、预期状态及消除数及得分、消除后棋盘、下落后棋盘。最后两张棋盘各写与输入相同的行数，用英文句点表示空位。允许 # 开头的注释行。状态 OK_MOVE 表示成功，NO_MATCH 表示没有三连，BAD_POS 表示位置不合法，PRE_MATCH 表示交换前已有匹配。A01～A20 均有固定预期结果。
+
+重新加载 CMake 后选 gem_tests 运行。可在项目根目录或构建目录启动。自定义文件可用 gem_tests --boards 文件名，单独运行原有检查可用 gem_tests --core。CTest 分别列出 gem_regression 和 gem_boards。
+
+## 在 CLion 中运行原版 6×6 对局
 
 1. 解压后选择 File → Open，打开含有 CMakeLists.txt 的 gem_match 文件夹。
 2. 等待 CMake 加载完成，在运行配置中选中 `gem_console`，点击绿色运行按钮。
@@ -17,23 +39,23 @@ gem.h 定义结构体和接口，gem.c 实现算法，tests.c 是独立测试程
 | `r` | 回到初始棋盘，清零分数及撤销记录 |
 | `q` | 显示最终分数并退出 |
 
-演示撤销时在三轮连消后输入 `u`，再输入 `3 3 4 3`，可以逐轮对照补充结果。程序使用固定种子 142。运行自动测试时选择 `gem_tests`，控制台应显示 9 行 PASS，末行是 ALL PASSED。
+演示撤销时在三轮连消后输入 `u`，再输入 `3 3 4 3`，可以逐轮对照补充结果。程序使用固定种子 142。运行自动测试时选择 `gem_tests`，控制台应显示 9 组原有检查及 20 条独立棋盘记录，末行是 ALL PASSED。
 
-gem 是核心算法静态库。界面组可在同一 CMake 工程中用 `target_link_libraries(界面目标名 PRIVATE gem)` 链接它。CTest 中的 gem_regression 会运行整套测试。
+gem 是核心算法静态库。界面组可在同一 CMake 工程中用 `target_link_libraries(界面目标名 PRIVATE gem)` 链接它。CTest 依次检查原有算法和独立棋盘。
 
 ## 命令行运行
 
 在解压目录打开 Visual Studio 2022 的 x64 Native Tools Command Prompt，执行
 
 ```bat
-cl /utf-8 /std:c11 /W4 /WX gem.c tests.c /Fe:tests.exe
+cl /utf-8 /std:c11 /W4 /WX gem.c boards.c tests.c /Fe:tests.exe
 tests.exe
 ```
 
 使用支持 C11 的 GCC 时可执行
 
 ```sh
-gcc -std=c11 -Wall -Wextra gem.c tests.c -o tests
+gcc -std=c11 -Wall -Wextra gem.c boards.c tests.c -o tests
 ```
 
 Windows 运行 .\tests.exe，Linux 运行 ./tests。末行应为 ALL PASSED。提交给界面组时只需加入 gem.c 和 gem.h，测试文件自带 main。

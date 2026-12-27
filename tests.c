@@ -1,4 +1,5 @@
 #include "gem.h"
+#include "boards.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -182,8 +183,14 @@ static void advice(void)
     puts("PASS binary tree: best first round and no legal move");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--boards") == 0)
+        return test_boards(argv[2]) ? EXIT_SUCCESS : EXIT_FAILURE;
+    if (argc != 1 && !(argc == 2 && strcmp(argv[1], "--core") == 0)) {
+        fputs("Usage: gem_tests [--core | --boards FILE]\n", stderr);
+        return EXIT_FAILURE;
+    }
     static const char one[N][N] = {
         {'R','G','R','G','R','G'},
         {'G','G','Y','P','G','Y'},
@@ -207,6 +214,7 @@ int main(void)
     structures();
     extra();
     advice();
+    if (argc == 1) CHECK(test_boards("boards.txt"));
     puts("ALL PASSED");
     return 0;
 }

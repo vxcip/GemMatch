@@ -7,4 +7,25 @@ PASS circular queue: FIFO, wrap, full board, empty
 PASS vertical runs of 3 to 6 on last column
 PASS full history: rollback and retry
 PASS binary tree: best first round and no legal move
+PASS A01_top_row: 2x3 OK_MOVE 3 gems 30 points
+PASS A02_two_rows: 2x3 OK_MOVE 6 gems 60 points
+PASS A03_vertical: 3x2 OK_MOVE 3 gems 30 points
+PASS A04_last_column: 3x2 OK_MOVE 3 gems 30 points
+PASS A05_bottom_fall: 2x3 OK_MOVE 3 gems 30 points
+PASS A06_three_by_three: 3x3 OK_MOVE 3 gems 30 points
+PASS A07_four: 2x4 OK_MOVE 4 gems 40 points
+PASS A08_five: 2x5 OK_MOVE 5 gems 50 points
+PASS A09_T: 4x3 OK_MOVE 5 gems 50 points
+PASS A10_cross_scan: 3x3 OK_MOVE 5 gems 50 points
+PASS A11_nine: 3x3 OK_MOVE 9 gems 90 points
+PASS A12_rollback: 2x3 NO_MATCH 0 gems 0 points
+PASS A13_diagonal: 2x3 BAD_POS 0 gems 0 points
+PASS A14_outside: 2x3 BAD_POS 0 gems 0 points
+PASS A15_preexisting: 3x3 PRE_MATCH 0 gems 0 points
+PASS A16_no_triple: 2x2 NO_MATCH 0 gems 0 points
+PASS A17_middle_drop: 3x3 OK_MOVE 3 gems 30 points
+PASS A18_vertical_pair: 3x2 OK_MOVE 6 gems 60 points
+PASS A19_three_rows: 3x3 OK_MOVE 9 gems 90 points
+PASS A20_diagonal_only: 3x3 NO_MATCH 0 gems 0 points
+Board cases: 20/20 passed
 ALL PASSED

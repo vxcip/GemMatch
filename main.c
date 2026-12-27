@@ -1,4 +1,5 @@
 #include "gem.h"
+#include "boards.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
@@ -128,7 +129,7 @@ int main(void)
     init(&game, demo_seed);
     puts("宝石消消乐    R 红  G 绿  Y 黄  B 蓝  P 紫  . 空位");
     puts("输入 行1 列1 行2 列2，坐标从 1 开始。试试 3 3 4 3 演示三轮连消。");
-    puts("h 提示    u 撤销    r 重新开始    q 退出");
+    puts("b 自填独立棋盘    h 提示    u 撤销    r 重新开始    q 退出");
     show_game(&game);
 
     char line[128];
@@ -151,7 +152,10 @@ int main(void)
         cmd[len] = '\0';
         if (!len) continue;
         if (strcmp(cmd, "q") == 0) break;
-        if (strcmp(cmd, "h") == 0) {
+        if (strcmp(cmd, "b") == 0) {
+            input_board();
+            show_game(&game);
+        } else if (strcmp(cmd, "h") == 0) {
             show_hint(&game.now);
         } else if (strcmp(cmd, "u") == 0) {
             if (undo(&game)) {
@@ -168,7 +172,7 @@ int main(void)
             if (read_move(cmd, &move)) {
                 exchange(&game, move);
             } else {
-                printf("请输入 4 个用空格分开的坐标（1～%d），或 h、u、r、q。\n", N);
+                printf("请输入 4 个用空格分开的坐标（1～%d），或 b、h、u、r、q。\n", N);
             }
         }
     }
