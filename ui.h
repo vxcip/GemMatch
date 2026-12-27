@@ -5,11 +5,12 @@
 extern "C" {
 #endif
 #include "gem.h"
+#include <wchar.h>
 
 /* 逻辑像素，渲染与命中测试使用同一套坐标。 */
 enum { VIEW_W=1120, VIEW_H=740, GRID_X=143, GRID_Y=100, TILE=86 };
 typedef struct { int x, y, w, h; } Box;
-typedef enum { NONE, CLASSIC, SHOWCASE, HINT, UNDO, RESTART, BUTTON_END } Button;
+typedef enum { NONE, CLASSIC, SHOWCASE, HINT, UNDO, RESTART, DEMO, PREV, NEXT, BUTTON_END } Button;
 extern const Box ui_buttons[BUTTON_END];
 typedef enum { IDLE, SELECTED, SWAP, ROLLBACK, CLEARING, DROPPING, REFILLING } Phase;
 typedef enum {
@@ -30,6 +31,10 @@ typedef struct {
     Pos selected, hover, cursor, down;
     int keyboard;
     Button hot;
+    /* 第四版新增：独立棋盘预设 A01-A10 的演示状态。 */
+    int demo, demoRows, demoCols, demoScanOnly, demoCount, demoScore, demoSteps;
+    State demoStart;
+    BoardRound demoRound;
 } UI;
 
 typedef struct {
@@ -58,6 +63,7 @@ void ui_unpress(UI *ui);
 void ui_key(UI *ui, int dr, int dc);
 void ui_advance(UI *ui, int milliseconds);
 void ui_frame(const UI *ui, Frame *frame);
+const wchar_t *ui_demo_name(const UI *ui);
 
 #ifdef __cplusplus
 }

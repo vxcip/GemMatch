@@ -29,3 +29,6 @@ Testing/
 # Local downloads / archives
 *.zip
 *.7z
+
+# Resource compiler output
+*.res

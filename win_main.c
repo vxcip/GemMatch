@@ -37,6 +37,7 @@ static void key_down(WPARAM key)
     case 'R': ui_action(&game_ui,RESTART); break;
     case 'S': ui_action(&game_ui,SHOWCASE); break;
     case 'C': ui_action(&game_ui,CLASSIC); break;
+    case 'D': ui_action(&game_ui,DEMO); break;
     }
 }
 
@@ -148,7 +149,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE prev,LPSTR args,int show)
     AdjustWindowRect(&rect,WS_OVERLAPPEDWINDOW,FALSE);
     w = rect.right-rect.left;
     int h = rect.bottom-rect.top;
-    HWND window = CreateWindowW(wc.lpszClassName,L"宝石消消乐  ·  Gem Match",
+    HWND window = CreateWindowW(wc.lpszClassName,L"宝石消消乐 第四版  ·  Gem Match",
         WS_OVERLAPPEDWINDOW,area.left+(width-w)/2,area.top+(height-h)/2,
         w,h,NULL,NULL,instance,NULL);
     if (window) {
