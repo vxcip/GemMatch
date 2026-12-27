@@ -107,29 +107,64 @@ static void show_grid(const char *label, const Sample *sample, const State *stat
     }
 }
 
+static void display_sample(const Sample *sample)
+{
+    BoardRound result;
+    Result status = evaluate(sample, &result);
+    show_grid("初始棋盘", sample, &sample->start);
+    if (status == BAD_POS) {
+        puts("交换越界或两个位置不相邻。");
+    } else if (status == PRE_MATCH) {
+        puts("初盘已有三连。请用 0 0 0 0 直接扫描，或调整棋盘后再交换。");
+    } else if (!sample->scan_only) {
+        show_grid("交换后", sample, &result.swapped);
+    }
+    if (status == NO_MATCH) puts(sample->scan_only ? "当前没有三连。" : "没有三连，交换已回滚。");
+    if (status == OK_MOVE) show_grid("消除后", sample, &result.cleared);
+    show_grid(status == OK_MOVE ? "下落后（保留空位）" : "原棋盘", sample, &result.fallen);
+    printf("本例消除 %d 颗，得 %" PRId64 " 分。\n",
+           result.count, result.fallen.score);
+}
+
 void input_board(void)
 {
     Sample sample;
-    BoardRound result;
     puts("\n独立棋盘测试，每例只结算第一轮，点号代表空位。");
     if (!read_sample(stdin, &sample)) {
         puts("格式有误，请输入 b 重试。示例为 2 3、BRB、RBG、1 2 2 2，每项一行。");
         return;
     }
-    Result status = evaluate(&sample, &result);
-    show_grid("初始棋盘", &sample, &sample.start);
-    if (status == BAD_POS) {
-        puts("交换越界或两个位置不相邻。");
-    } else if (status == PRE_MATCH) {
-        puts("初盘已有三连。请用 0 0 0 0 直接扫描，或调整棋盘后再交换。");
-    } else if (!sample.scan_only) {
-        show_grid("交换后", &sample, &result.swapped);
+    display_sample(&sample);
+}
+
+/* 从自动测试使用的同一份数据读取初盘和交换坐标，避免手工复制两套棋盘。
+ * 只把初盘和走法交给算法，清空、下落和分数都由实际运行计算。 */
+void show_preset(int number)
+{
+    FILE *in = fopen("boards.txt", "r");
+    if (!in) {
+        puts("找不到 boards.txt，请从项目或 CMake 构建目录运行。");
+        return;
     }
-    if (status == NO_MATCH) puts(sample.scan_only ? "当前没有三连。" : "没有三连，交换已回滚。");
-    if (status == OK_MOVE) show_grid("消除后", &sample, &result.cleared);
-    show_grid(status == OK_MOVE ? "下落后（保留空位）" : "原棋盘", &sample, &result.fallen);
-    printf("本例消除 %d 颗，得 %" PRId64 " 分。输入 b 可再测一例。\n",
-           result.count, result.fallen.score);
+    char id[128], key[8];
+    snprintf(key, sizeof key, "A%02d_", number);
+    while (next_line(in, id) == 1) {
+        if (strncmp(id, key, strlen(key)) != 0) continue;
+        Sample sample;
+        if (!read_sample(in, &sample)) {
+            puts("预设棋盘格式有误，请核对 boards.txt。");
+            fclose(in);
+            return;
+        }
+        fclose(in);
+        printf("A%02d   %d×%d   操作 %d %d %d %d\n", number,
+               sample.rows, sample.cols, sample.move.a.row+1, sample.move.a.col+1,
+               sample.move.b.row+1, sample.move.b.col+1);
+        display_sample(&sample);
+        return;
+    }
+    fclose(in);
+    puts("boards.txt 中缺少该编号。");
 }
 
 /* 数据文件手工指定期望棋盘，逐格比对消除与落子，防止总分对而位置错。
