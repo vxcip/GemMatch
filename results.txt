@@ -1,0 +1,10 @@
+PASS invalid moves and four edges
+PASS cross: 5 unique gems, 50 points
+PASS seed 1: 1 rounds, 30 points, undo and replay
+PASS seed 142: 3 rounds, 90 points, undo and replay
+PASS stack: LIFO, full, empty
+PASS circular queue: FIFO, wrap, full board, empty
+PASS vertical runs of 3 to 6 on last column
+PASS full history: rollback and retry
+PASS binary tree: best first round and no legal move
+ALL PASSED
