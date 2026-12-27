@@ -2,6 +2,7 @@
 #include "boards.h"
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef _WIN32
@@ -129,9 +130,10 @@ int main(void)
     init(&game, demo_seed);
     puts("宝石消消乐    R 红  G 绿  Y 黄  B 蓝  P 紫  . 空位");
     puts("输入 行1 列1 行2 列2，坐标从 1 开始。试试 3 3 4 3 演示三轮连消。");
-    puts("s 同盘测试    b 自填独立棋盘    h 提示    u 撤销    r 原版开局    q 退出");
+    puts("s 预设棋盘（A01～A10 或 6×6）    b 自填独立棋盘    h 提示    u 撤销    r 原版开局    q 退出");
     show_game(&game);
 
+    int choosing = 0;
     char line[128];
     for (;;) {
         printf("\n请输入交换坐标或命令 > ");
@@ -152,10 +154,31 @@ int main(void)
         cmd[len] = '\0';
         if (!len) continue;
         if (strcmp(cmd, "q") == 0) break;
+        /* s 后输入编号可直接重放样例，输入坐标则在 6×6 同盘上交换。 */
+        int shortcut = strncmp(cmd, "s ", 2) == 0;
+        if (choosing || shortcut || *cmd == 'A' || *cmd == 'a') {
+            choosing = 0;
+            const char *id = shortcut ? cmd + 2 : cmd;
+            id += strspn(id, " \t");
+            if (*id == 'A' || *id == 'a') id++;
+            if (strlen(id) == 2 && id[0] == '0') id++;
+            if ((id[0] >= '1' && id[0] <= '9' && !id[1]) || strcmp(id, "10") == 0) {
+                show_preset(atoi(id));
+                continue;
+            }
+            if (shortcut || *cmd == 'a' || *cmd == 'A') {
+                puts("请输入 s A01 到 s A10，例如 s A09。");
+                continue;
+            }
+        }
         if (strcmp(cmd, "s") == 0) {
+            choosing = 1;
             init_showcase(&game);
+            puts("A01 顶行三连   A02 双行同时消   A03 首列三连   A04 末列三连   A05 底行下落");
+            puts("A06 顶行消除   A07 横向四连     A08 横向五连   A09 T 形去重   A10 十字去重");
             puts("6×6 测试棋盘已重置。每例先输入 s。试试 4 2 5 2 演示三轮级联。");
             show_game(&game);
+            puts("输入 A01～A10 直接执行表中操作，或输入四个坐标交换上图宝石。");
         } else if (strcmp(cmd, "b") == 0) {
             input_board();
             show_game(&game);

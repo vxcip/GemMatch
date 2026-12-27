@@ -37,7 +37,7 @@ add_test(NAME gem_boards COMMAND gem_tests --boards boards.txt)
 add_test(NAME gem_showcase COMMAND gem_tests --showcase)
 
 # B 组交互逻辑保持为 C11，不依赖图形库，可独立测试。
-add_library(gem_ui STATIC ui.c ui.h)
+add_library(gem_ui STATIC ui.c ui.h presets.c presets.h)
 target_link_libraries(gem_ui PUBLIC gem)
 if(MSVC)
     target_compile_options(gem_ui PRIVATE /utf-8 /W4)

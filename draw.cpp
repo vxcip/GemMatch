@@ -219,6 +219,12 @@ void icon(Graphics &g,Button b,float x,float y,ARGB color)
         line(g,x-9,y-4,x+3,y-4,color,2.3f);
         g.DrawArc(&p,x-3,y-4,12.f,12.f,-90.f,180.f);
         line(g,x-3,y+8,x+3,y+8,color,2.3f);
+    } else if (b==PREV || b==NEXT) {
+        float dir=b==PREV?-1.f:1.f;
+        SolidBrush fill(color);
+        PointF pts[]={{x+4.f*dir,y},{x-4.f*dir,y-7.f},{x-4.f*dir,y+7.f}};
+        g.FillPolygon(&fill,pts,3);
+        line(g,x-11.f*dir,y,x+11.f*dir,y,color,2);
     } else {
         g.DrawArc(&p,x-9,y-9,18.f,18.f,-52.f,304.f);
         PointF pts[]={{x+7,y-12},{x+7,y-6},{x+1,y-6}};
@@ -233,7 +239,7 @@ void button(Graphics &g,const UI &u,Button b,const wchar_t *name)
     bool pressed=over && b==u.pressed;
     float x=(float)r.x,y=(float)r.y+(pressed?3:0),w=(float)r.w,h=(float)r.h;
     float cx=x+w/2,cy=y+h/2;
-    if (b==CLASSIC || b==SHOWCASE) {
+    if (b==CLASSIC || b==SHOWCASE || b==DEMO) {
         bool active=u.mode==b;
         if (active) line(g,cx-40,237,cx+40,237,gold,2.5f);
         label(g,name,cx,cy-2,18,active?gold:over?ivory:mist,active);
@@ -261,14 +267,25 @@ void status(Graphics &g,const UI &u)
 {
     wchar_t msg[100]={};
     ARGB color=ivory;
-    if (u.phase==SWAP) swprintf(msg,100,L"交换中…");
-    else if (u.phase==ROLLBACK || u.notice==REJECTED) {
-        swprintf(msg,100,L"未形成三连，宝石已换回原位");
-        color=0xffffbeaa;
+    const wchar_t *demo=u.mode==DEMO?ui_demo_name(&u):L"";
+    if (u.phase==SWAP) {
+        if (u.mode==DEMO) swprintf(msg,100,L"%ls  交换中…",demo);
+        else swprintf(msg,100,L"交换中…");
+    } else if (u.phase==ROLLBACK || u.notice==REJECTED) {
+        if (u.mode==DEMO) swprintf(msg,100,L"%ls  无法演示",demo);
+        else {
+            swprintf(msg,100,L"未形成三连，宝石已换回原位");
+            color=0xffffbeaa;
+        }
     } else if (ui_busy(&u)) {
-        const wchar_t *action=u.phase==CLEARING?L"消除":u.phase==DROPPING?L"下落":L"补充";
-        swprintf(msg,100,L"第 %d 轮　%ls中　+%d 分",u.round+1,action,
-                 u.log.cleared[u.round]*GEM_POINTS);
+        if (u.mode==DEMO) {
+            const wchar_t *action=u.phase==CLEARING?L"消除":L"下落";
+            swprintf(msg,100,L"%ls  %ls中  +%d 分",demo,action,u.demoScore);
+        } else {
+            const wchar_t *action=u.phase==CLEARING?L"消除":u.phase==DROPPING?L"下落":L"补充";
+            swprintf(msg,100,L"第 %d 轮　%ls中　+%d 分",u.round+1,action,
+                     u.log.cleared[u.round]*GEM_POINTS);
+        }
         color=gold;
     } else if (ui_enabled(&u,u.hot) && u.hot!=u.mode &&
                !(u.notice==ADVICE && u.hot==HINT) && !(u.notice==UNDONE && u.hot==UNDO)) {
@@ -276,10 +293,22 @@ void status(Graphics &g,const UI &u)
         case HINT: swprintf(msg,100,L"H  查看首轮消除最多的走法"); break;
         case CLASSIC: swprintf(msg,100,L"C  切换到经典棋盘，分数和历史将重置"); break;
         case SHOWCASE: swprintf(msg,100,L"S  切换到同盘演示，分数和历史将重置"); break;
+        case DEMO: swprintf(msg,100,L"D  切换到十例独立棋盘演示（A01-A10）"); break;
+        case PREV: swprintf(msg,100,L"←  上一例：A01-A10 循环切换"); break;
+        case NEXT: swprintf(msg,100,L"→  下一例：A01-A10 循环切换"); break;
         case UNDO: swprintf(msg,100,L"U  撤销上一步及其全部连消"); break;
-        case RESTART: swprintf(msg,100,L"R  重置当前棋盘、分数和历史"); break;
+        case RESTART:
+            if (u.mode==DEMO) swprintf(msg,100,L"R  重新播放当前预设");
+            else swprintf(msg,100,L"R  重置当前棋盘、分数和历史");
+            break;
         default: break;
         }
+    } else if (u.mode==DEMO) {
+        if (u.notice==FINISHED)
+            swprintf(msg,100,L"%ls：消除 %d 颗，得 %d 分。点上一例/下一例继续",
+                     demo,u.demoCount,u.demoScore);
+        else
+            swprintf(msg,100,L"%ls  %d×%d 独立棋盘演示",demo,u.demoRows,u.demoCols);
     } else switch (u.notice) {
     case GUIDE: swprintf(msg,100,L"点击或拖动相邻宝石，横竖连成三颗同色即可消除"); break;
     case CHOSEN:
@@ -343,6 +372,15 @@ void playfield(Graphics &g,const UI &u,const Frame &f)
         }
         if (u.phase==SELECTED) mark(g,u.selected,0xfffef593,0x58ffbb22,4);
         mark(g,u.down,ivory,0x40ffed7c,3);
+    }
+    if (u.mode==DEMO) {
+        SolidBrush dim(0x76030a20);
+        if (u.demoCols<N)
+            g.FillRectangle(&dim,GRID_X+u.demoCols*TILE,GRID_Y,(N-u.demoCols)*TILE,N*TILE);
+        if (u.demoRows<N)
+            g.FillRectangle(&dim,GRID_X,GRID_Y+u.demoRows*TILE,u.demoCols*TILE,(N-u.demoRows)*TILE);
+        Pen frame(gold,2);
+        g.DrawRectangle(&frame,GRID_X,GRID_Y,u.demoCols*TILE,u.demoRows*TILE);
     }
     GraphicsState save=g.Save();
     g.SetClip(Rect(GRID_X,GRID_Y,TILE*N,TILE*N));
@@ -441,6 +479,14 @@ void draw_window(HDC dc,int w,int h,const UI *ui)
         stats(g,f);
         button(g,*ui,CLASSIC,L"经典棋盘");
         button(g,*ui,SHOWCASE,L"同盘演示");
+        button(g,*ui,DEMO,L"十例演示");
+        if (ui->mode==DEMO) {
+            wchar_t cap[64];
+            swprintf(cap,64,L"%ls  %d×%d",ui_demo_name(ui),ui->demoRows,ui->demoCols);
+            label(g,cap,side,411,15,ivory,true);
+            button(g,*ui,PREV,L"上一例");
+            button(g,*ui,NEXT,L"下一例");
+        }
         button(g,*ui,HINT,L"提示");
         button(g,*ui,UNDO,L"撤销");
         button(g,*ui,RESTART,L"重开");

@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "presets.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -174,11 +175,54 @@ static void limits(void)
     puts("PASS no moves and history limit");
 }
 
+static void demos(void)
+{
+    static const int counts[PRESET_COUNT] = {3,6,3,3,3,3,4,5,5,5};
+    UI u;
+    ui_init(&u,DEMO);
+    for (int i=0;i<PRESET_COUNT;++i) {
+        CHECK(u.mode==DEMO && u.demo==i);
+        CHECK(u.demoCount==counts[i]);
+        CHECK(u.demoScore==counts[i]*GEM_POINTS);
+        Frame f;
+        ui_frame(&u,&f);
+        int phases=0, ticks=0;
+        while (ui_busy(&u)) {
+            CHECK(++ticks<100);
+            phases |= 1<<u.phase;
+            ui_frame(&u,&f);
+            CHECK(f.count<=CELLS && f.score<=u.demoScore);
+            CHECK(!ui_enabled(&u,HINT) && !ui_enabled(&u,UNDO));
+            ui_advance(&u,17);
+        }
+        CHECK(u.notice==FINISHED);
+        if (i==9) CHECK(!(phases&(1<<SWAP)) && (phases&(1<<CLEARING)) && (phases&(1<<DROPPING)));
+        else CHECK((phases&(1<<SWAP)) && (phases&(1<<CLEARING)) && (phases&(1<<DROPPING)));
+        CHECK(ui_enabled(&u,PREV) && ui_enabled(&u,NEXT));
+        if (i<PRESET_COUNT-1) ui_action(&u,NEXT);
+    }
+    CHECK(u.demo==PRESET_COUNT-1);
+    ui_action(&u,NEXT);
+    CHECK(u.demo==0);
+    ui_advance(&u,5000);
+    ui_action(&u,PREV);
+    CHECK(u.demo==PRESET_COUNT-1);
+    ui_action(&u,RESTART);
+    CHECK(u.demo==PRESET_COUNT-1 && ui_busy(&u));
+    ui_advance(&u,5000);
+    CHECK(u.demoScore==50 && u.notice==FINISHED);
+    ui_action(&u,DEMO);
+    CHECK(u.demo==PRESET_COUNT-1 && ui_busy(&u));
+    ui_advance(&u,5000);
+    puts("PASS A01-A10 demo mode, auto animation, wrap and restart");
+}
+
 int main(void)
 {
     inputs();
     showcase();
     limits();
+    demos();
     puts("ALL UI TESTS PASSED");
     return 0;
 }

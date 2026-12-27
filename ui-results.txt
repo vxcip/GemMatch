@@ -1,0 +1,5 @@
+PASS pointer, keyboard, bounds, selection, drag, hint, undo, replay, modes
+PASS 7 showcase groups (16 moves), animation phases, lock and scoring
+PASS no moves and history limit
+PASS A01-A10 demo mode, auto animation, wrap and restart
+ALL UI TESTS PASSED

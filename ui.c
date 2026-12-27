@@ -1,9 +1,17 @@
 #include "ui.h"
+#include "presets.h"
 #include <stdlib.h>
 
 const Box ui_buttons[BUTTON_END] = {
-    {0,0,0,0}, {740,193,124,44}, {864,193,124,44},
-    {735,480,258,53}, {735,550,122,50}, {871,550,122,50}
+    {0,0,0,0},             /* NONE */
+    {725,193,84,44},       /* CLASSIC */
+    {813,193,84,44},       /* SHOWCASE */
+    {735,480,258,53},      /* HINT */
+    {735,550,122,50},      /* UNDO */
+    {871,550,122,50},      /* RESTART */
+    {901,193,84,44},       /* DEMO */
+    {740,432,122,42},      /* PREV */
+    {871,432,122,42}       /* NEXT */
 };
 static const Pos outside = {-1,-1};
 static const int duration[] = {0, 0, 205, 245, 350, 260, 290};
@@ -23,10 +31,49 @@ static int adjacent(Pos a, Pos b)
     return abs(a.row - b.row) + abs(a.col - b.col) == 1;
 }
 
+static void ui_demo_load(UI *u, int index)
+{
+    const Preset *preset;
+    BoardRound round;
+    Result result;
+    if (index < 0 || index >= PRESET_COUNT) index = 0;
+    preset = preset_get(index);
+    u->mode = DEMO;
+    u->demo = index;
+    u->demoRows = preset->rows;
+    u->demoCols = preset->cols;
+    u->demoScanOnly = preset->scan_only;
+    u->demoStart = preset_state(preset);
+    u->move = preset->move;
+    round = (BoardRound){0};
+    result = board_round(&u->demoStart, preset->rows, preset->cols,
+                         preset->scan_only ? NULL : &preset->move, &round);
+    u->demoRound = round;
+    u->demoCount = result == OK_MOVE ? round.count : 0;
+    u->demoScore = u->demoCount * GEM_POINTS;
+    u->demoSteps = preset->scan_only ? 0 : 1;
+    u->phase = result == OK_MOVE ? (preset->scan_only ? CLEARING : SWAP) : IDLE;
+    u->elapsed = 0;
+    u->round = 0;
+    u->notice = result == OK_MOVE ? GUIDE : REJECTED;
+    u->selected = u->hover = u->down = outside;
+    u->pressed = u->hot = NONE;
+    u->keyboard = 0;
+    u->best_count = 0;
+    u->advice = (Move){{0,0},{0,0}};
+    u->before = u->demoStart;
+}
+
+const wchar_t *ui_demo_name(const UI *u)
+{
+    return preset_name(u->demo);
+}
+
 void ui_init(UI *u, Button mode)
 {
     *u = (UI){.mode=mode, .down=outside, .hover=outside, .selected=outside};
     if (mode == SHOWCASE) init_showcase(&u->game);
+    else if (mode == DEMO) ui_demo_load(u, 0);
     else init(&u->game, 142);
 }
 
@@ -43,6 +90,11 @@ static int blocked(const UI *u)
 int ui_enabled(const UI *u, Button b)
 {
     if (b <= NONE || b >= BUTTON_END || ui_busy(u)) return 0;
+    if (u->mode == DEMO) {
+        return b == DEMO || b == PREV || b == NEXT || b == RESTART ||
+               b == CLASSIC || b == SHOWCASE;
+    }
+    if (b == PREV || b == NEXT) return 0;
     if (b == UNDO) return u->game.history.top > 0;
     if (b == HINT) return !blocked(u);
     return 1;
@@ -57,6 +109,7 @@ void ui_unpress(UI *u)
 void ui_cancel(UI *u)
 {
     ui_unpress(u);
+    if (u->mode == DEMO) return;
     if (ui_busy(u) || blocked(u)) return;
     u->selected = outside;
     u->phase = IDLE;
@@ -78,8 +131,22 @@ void ui_action(UI *u, Button b)
 {
     if (!ui_enabled(u, b)) return;
     ui_unpress(u);
-    if (b == RESTART || b == CLASSIC || b == SHOWCASE) {
-        if (b != u->mode) ui_init(u, b == RESTART ? u->mode : b);
+    if (b == RESTART) {
+        if (u->mode == DEMO) ui_demo_load(u, u->demo);
+        else ui_init(u, u->mode);
+        return;
+    }
+    if (b == CLASSIC || b == SHOWCASE) {
+        if (b != u->mode) ui_init(u, b);
+        return;
+    }
+    if (b == DEMO) {
+        ui_demo_load(u, u->mode == DEMO ? u->demo : 0);
+        return;
+    }
+    if (b == PREV || b == NEXT) {
+        if (u->mode == DEMO)
+            ui_demo_load(u, (u->demo + (b == NEXT ? 1 : -1) + PRESET_COUNT) % PRESET_COUNT);
         return;
     }
     ui_cancel(u);
@@ -118,7 +185,7 @@ static void exchange(UI *u, Pos a, Pos b)
 
 void ui_select(UI *u, Pos p)
 {
-    if (ui_busy(u) || blocked(u) || !ui_inside(p)) return;
+    if (u->mode == DEMO || ui_busy(u) || blocked(u) || !ui_inside(p)) return;
     u->cursor = p;
     if (u->phase == SELECTED) {
         if (ui_equal(u->selected,p)) { ui_cancel(u); return; }
@@ -131,6 +198,12 @@ void ui_select(UI *u, Pos p)
 
 void ui_key(UI *u, int dr, int dc)
 {
+    if (u->mode == DEMO) {
+        if (ui_busy(u)) return;
+        if (dc < 0) ui_action(u, PREV);
+        else if (dc > 0) ui_action(u, NEXT);
+        return;
+    }
     if (ui_busy(u) || blocked(u)) return;
     ui_unpress(u);
     Pos p = {u->cursor.row+dr, u->cursor.col+dc};
@@ -159,7 +232,7 @@ void ui_press(UI *u, int x, int y)
     if (ui_busy(u)) return;
     u->keyboard = 0;
     if (ui_enabled(u,u->hot)) u->pressed = u->hot;
-    else if (!blocked(u)) u->down = u->hover;
+    else if (u->mode != DEMO && !blocked(u)) u->down = u->hover;
 }
 
 void ui_release(UI *u, int x, int y)
@@ -170,7 +243,7 @@ void ui_release(UI *u, int x, int y)
     ui_unpress(u);
     if (ui_busy(u)) return;
     if (button != NONE && button == u->hot) ui_action(u,button);
-    else if (ui_inside(from) && ui_inside(to) && !blocked(u)) {
+    else if (u->mode != DEMO && ui_inside(from) && ui_inside(to) && !blocked(u)) {
         if (ui_equal(from,to)) ui_select(u,to);
         else if (adjacent(from,to)) {
             u->cursor = to;
@@ -190,6 +263,17 @@ void ui_advance(UI *u, int ms)
     u->elapsed += ms;
     while (ui_busy(u) && u->elapsed >= duration[u->phase]) {
         u->elapsed -= duration[u->phase];
+        if (u->mode == DEMO) {
+            if (u->phase == SWAP) u->phase = CLEARING;
+            else if (u->phase == CLEARING) u->phase = DROPPING;
+            else if (u->phase == DROPPING) {
+                u->phase = IDLE;
+                u->elapsed = 0;
+                u->notice = FINISHED;
+                return;
+            } else return;
+            continue;
+        }
         switch (u->phase) {
         case SWAP: u->phase = u->log.rounds ? CLEARING : ROLLBACK; break;
         case ROLLBACK: settled(u,REJECTED); break;
@@ -228,9 +312,66 @@ static void moving(Frame *f, const State *s, Pos a, Pos b, float t)
           a.col+(b.col-a.col)*t-(b.row-a.row)*arc,1,0);
 }
 
+static void demo_still(Frame *f, const State *s, int rows, int cols,
+                       const Move *skip)
+{
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c) {
+            Pos p = {r, c};
+            if (skip && (ui_equal(p, skip->a) || ui_equal(p, skip->b))) continue;
+            piece(f, s->cell[r][c], (float)r, (float)c, 1, 0);
+        }
+}
+
+/* 演示棋盘放在左上角，其余格子由绘制层压暗，避免误认为 6×6 全盘。 */
+static void demo_frame(const UI *u, Frame *f)
+{
+    int rows = u->demoRows, cols = u->demoCols;
+    *f = (Frame){.steps = u->demoSteps, .chain = 1, .score = u->demoScore};
+    if (!ui_busy(u)) {
+        demo_still(f, &u->demoRound.fallen, rows, cols, NULL);
+        return;
+    }
+    float t = (float)u->elapsed / duration[u->phase];
+    if (u->phase == SWAP) {
+        f->score = 0;
+        demo_still(f, &u->demoStart, rows, cols, &u->move);
+        float k = smooth(t);
+        moving(f, &u->demoStart, u->move.b, u->move.a, k);
+        moving(f, &u->demoStart, u->move.a, u->move.b, k);
+    } else if (u->phase == CLEARING) {
+        if (t < 0.38f) f->score = 0;
+        const State *src = &u->demoRound.swapped;
+        const State *snap = &u->demoRound.cleared;
+        for (int r = 0; r < rows; ++r)
+            for (int c = 0; c < cols; ++c) {
+                int hit = snap->cell[r][c] == '.';
+                float size = t < 0.32f ? 1 + 0.5f * t
+                                       : 1.16f * (1 - smooth((t - 0.32f) / 0.68f));
+                piece(f, src->cell[r][c], (float)r, (float)c, hit ? size : 1,
+                      hit ? t : 0);
+            }
+    } else {
+        const State *before = &u->demoRound.cleared;
+        for (int c = 0; c < cols; ++c) {
+            int dest = rows - 1;
+            for (int r = rows - 1; r >= 0; --r) {
+                char color = before->cell[r][c];
+                if (color == '.') continue;
+                piece(f, color, r + (dest - r) * t * t, (float)c, 1, 0);
+                --dest;
+            }
+        }
+    }
+}
+
 /* 一帧最多 36 颗。分数、步数与连消数以画面进度为准，不提前透露结算结果。 */
 void ui_frame(const UI *u, Frame *f)
 {
+    if (u->mode == DEMO) {
+        demo_frame(u, f);
+        return;
+    }
     int top = u->game.history.top;
     *f = (Frame){.steps=top,.chain=u->chains[top],.score=u->game.now.score};
     if (!ui_busy(u)) { still(f,&u->game.now,NULL); return; }
