@@ -1,159 +1,121 @@
-# 宝石消消乐
+# 宝石消消乐（GemMatch）
 
-## B 组交互实现
+北京交通大学计算机学院《数据结构综合实训》专题 06 项目。项目以宝石消消乐为案例，完成从核心算法、独立棋盘、同盘演示到 Windows 图形界面成品的多轮迭代，并使用 GitHub 管理版本、任务和发布。
 
-在 Windows 上用 CLion 打开 gem_match 目录，选择 gem_gui 运行。工程需要支持 C11、C++14 和资源编译的工具链，例如 CLion 的 MinGW。图形资源已嵌入程序，编译后的 gem_gui.exe 可以单独复制运行。可直接运行版文件名为 GemMatch.exe。
+[![Core CI](https://github.com/vxcip/GemMatch/actions/workflows/core-ci.yml/badge.svg?branch=main)](https://github.com/vxcip/GemMatch/actions/workflows/core-ci.yml)
 
-**演示三轮连消**　点“同盘演示”，在第 2 列把第 4 行的黄色星星拖到第 5 行的蓝色钻石上。黄、蓝、绿依次消除，总分从 0 变为 30、60、90，有效步数只加 1。点“撤销”后重走这一步，补充出来的宝石也相同。
+- **当前交付：第三版图形界面成品 `v3.1-ui`** — [Release](https://github.com/vxcip/GemMatch/releases/tag/v3.1-ui)
+- **项目看板** — [GemMatch 迭代看板](https://github.com/users/vxcip/projects/1)
+- **任务与缺陷** — [Issues](https://github.com/vxcip/GemMatch/issues) · [里程碑](https://github.com/vxcip/GemMatch/milestones)
+- **版本记录** — [CHANGELOG](CHANGELOG.md) · [迭代说明](docs/ITERATIONS.md) · [测试证据](docs/TEST_EVIDENCE.md)
 
-**演示无效交换**　在同盘演示中点“重开”，再点第 1 行第 3、4 列。两颗宝石先换位，再自动返回，得分和步数均为 0。下方七组测试表中的坐标同样适用于图形界面，每次换用例前点“重开”。
+## 当前交付（v3.1-ui）
 
-| 操作 | 方法 |
-| --- | --- |
-| 交换 | 依次点击两个相邻格，或从一个格拖到另一个格。仅支持上下左右。 |
-| 改选或取消 | 点击不相邻的格子会改选。再点已选格、点鼠标右键或按 Esc 取消。 |
-| 键盘选格 | 方向键移动光标，空格或回车选中，再移到相邻格并确认。 |
-| 提示 H | 标出首轮可消除最多的两颗宝石和首轮分数。 |
-| 撤销 U | 回到上一步之前的棋盘、得分和随机数状态。 |
-| 重开 R | 重置当前模式。按 C 切到经典棋盘，按 S 切到同盘演示。切换模式会清零。 |
+第三版成品是一个 Windows 图形界面游戏：
 
-界面中的行列号从 1 开始。核心数组下标从 0 开始。一个成功交换算一步，撤销会减去这一步。连消数表示最近一步的消除轮数。沿用原核心 32 步的历史上限，达到上限或没有可行交换时可撤销或重开。控制台的自填小棋盘继续通过 gem_console 的 b 命令使用。
+- 棋盘为 6×6，颜色为 R、G、Y、B、P；支持点击/拖拽交换、提示、撤销、重开与模式切换。
+- 核心算法为 C11；交互状态机为 C11；GDI+ 绘图层为 C++14；资源由 `.rc` 编入可执行文件。
+- 消除、下落、补充和无效交换均按 `Report` 快照播放动画，动画期间锁定输入。
+- 附带 `gem_tests` 与 `gem_ui_tests` 回归测试。
 
-### 代码位置
-
-- ui.h、ui.c 是 C11 交互模块。ui_select 处理选格，exchange 调用一次 play，ui_advance 推进动画时钟，ui_frame 计算当前画面的宝石位置和分数。
-- win_main.c 接收 Windows 消息，将鼠标坐标换算成逻辑坐标。移动或缩放窗口时，点击区域和绘制位置使用同一变换。
-- draw.cpp 是 GDI+ 绘图层，使用 C++14。assets.rc 将 assets 里的夜景和宝石图集编入可执行文件。两张美术素材由图像生成工具制作，标题、旗面、棋盘、按钮和消除特效由绘图代码绘制。
-- ui_tests.c 负责输入和动画回归测试。可在 CLion 运行 gem_ui_tests，或在构建目录运行 ctest --output-on-failure。原有 gem_console、gem_tests 和 gem 库仍可分别构建。只需要 C 语言部分时，可用 -DGEM_BUILD_GUI=OFF 配置 CMake。
-
-选中第一颗宝石后，只有相邻的第二次选择才会发起交换。动画期间锁定棋盘和操作按钮。没有匹配时反向播放换位动画。有匹配时，按 Report 中每轮的 after_clear、after_fall、after_refill 快照播放消除、下落和补充，最后恢复输入。整个回合只写入一次撤销栈。
-
----
-
-## 核心算法与算法测试集
-
-## 一张 6×6 棋盘演示七组测试
-
-在 CLion 中打开含 CMakeLists.txt 的目录，运行 gem_console。每次先输入 s 回车，然后输入下表中的一行。s 重新加载固定布局，种子为 1，分数和栈深清零。r 返回原版课件棋盘。坐标依次是行、列、行、列，从 1 开始。
-
-    G B B P Y R
-    B G P Y P Y
-    Y G R P R G
-    Y Y P Y Y B
-    R B Y Y B Y
-    G B G B Y Y
-
-| 组 | 手动输入 | 预期 |
-|---|---|---|
-| 1 三连 | 3 3 3 4 | 竖向紫色三连，30 分 |
-| 2 上下交换级联 | 4 2 5 2 | 黄、蓝、绿依次消除，三轮共 90 分 |
-| 3 四连 | 4 5 5 5 | 第 5 行第 3～6 列，40 分 |
-| 4 五连 | 4 3 5 3 | 第 4 行第 1～5 列，50 分 |
-| 5 T 形 | 5 5 5 6 | 第 5 行与第 5 列相交，中心计一次，50 分 |
-| 6 首行、末行、首列、末列 | 1 1 1 2、6 4 6 5、1 1 2 1、4 6 5 6 | 每次单独由 s 开始，各 30 分 |
-| 7 相邻无匹配 | 1 3 1 4、6 1 6 2、2 1 3 1、2 6 3 6、3 3 4 3、3 4 3 5、5 2 5 3 | 每次回滚到原棋盘，0 分 |
-
-打开项目里的同盘测试输入.txt，可以直接逐行复制，或设为 CLion 运行配置的重定向输入文件。运行 gem_tests --showcase 只测新棋盘。运行 gem_tests 可同时验证原有 9 组和 20 个独立小棋盘。CTest 增加 gem_showcase。结果见 results.txt，控制台实录见 same-console.txt。
-
-
-gem.h 定义结构体和接口，gem.c 实现算法，tests.c 是独立测试程序，results.txt 是实际运行输出。源码使用 UTF-8 编码。棋盘为 6×6，颜色为 R、G、Y、B、P。每颗计 10 分，级联逐轮累加。
-
-## 在 CLion 中自填棋盘
-
-在 CLion 打开含 CMakeLists.txt 的工程文件夹，选 gem_console 运行。把下面五行粘贴进控制台，每行按一次回车。
+运行与构建说明见 [docs/V3_FINAL_README.md](docs/V3_FINAL_README.md)。发布页提供源码包：
 
 ```text
-b
-2 3
-B R B
-R B G
-1 2 2 2
+https://github.com/vxcip/GemMatch/releases/tag/v3.1-ui
 ```
 
-b 进入一次独立测试。2 3 表示 2 行 3 列，也可写 2*3。每行最多 6 格，共 1～6 行。颜色字母可用大小写，空格可省略。坐标按“行1 列1 行2 列2”输入，行列从 1 开始。交换中列后得到 BBB / RRG，消除后为 ... / RRG，得 30 分。把下排改为 RBR 再试，同一次交换会消除两排，得到 60 分。
+## 版本迭代地图
 
-已经有三连的棋盘，最后输入 0 0 0 0 可直接扫描。例如 b、3 3、BBB、BBB、BBB、0 0 0 0 分别占一行，实测消除 9 颗共 90 分。交叉共享格只计一次。独立模式展示到首轮下落，点号表示空位。输入 b 可继续下一个独立棋盘。主局的棋盘、随机种子、得分及历史单独保存。
+| 版本 | 分支 / 标签 | 主要内容 | 状态 | 测试证据 |
+| --- | --- | --- | --- | --- |
+| v1.0 | `iteration/v1-core` / `v1.0` | 固定 6×6 棋盘核心算法：匹配、消除、下落、级联、撤销栈、循环队列、二叉排序树提示 | 完成 | 9 条 PASS |
+| v2.0 | `iteration/v2-boards` / `v2.0` | 独立棋盘模式、A01–A20 独立测试集、`b` 命令 | 完成 | 29 条 PASS |
+| v3.0 | `iteration/v3-showcase` / `v3.0` | 6×6 同盘七组演示 S01–S07、`s` 命令 | 完成 | 45 条 PASS |
+| v3.1-ui | `main` / `release/v3-ui-final` / `v3.1-ui` | 图形界面成品：输入、动画、GDI+、资源嵌入、UI 测试 | **当前交付** | 45 条核心 PASS + UI 测试 |
+| v4.0 | `iteration/v4-demos` / `v4.0` | 融合独立棋盘与同盘演示，增加 A01–A10 预设；控制台版本 | 预研完成，并行保留 | 45 条 PASS |
 
-## 如何增改测试集
+> **版本策略**：`main` 保持第三版图形界面成品稳定；V4 是控制台方向的并行预研分支，暂不合并进图形界面主线。V4 以预发布（Pre-release）方式发布，最新稳定发布仍为 `v3.1-ui`。
 
-在项目根目录修改 boards.txt。每例依次填写唯一名称、尺寸、若干行棋盘、交换坐标、预期状态及消除数及得分、消除后棋盘、下落后棋盘。最后两张棋盘各写与输入相同的行数，用英文句点表示空位。允许 # 开头的注释行。状态 OK_MOVE 表示成功，NO_MATCH 表示没有三连，BAD_POS 表示位置不合法，PRE_MATCH 表示交换前已有匹配。A01～A20 均有固定预期结果。
+## 快速开始
 
-重新加载 CMake 后选 gem_tests 运行。可在项目根目录或构建目录启动。自定义文件可用 gem_tests --boards 文件名，单独运行原有检查可用 gem_tests --core。CTest 分别列出 gem_regression 和 gem_boards。
+### 图形界面（第三版成品）
 
-## 在 CLion 中运行原版 6×6 对局
+需要 CMake 3.16+、支持 C11/C++14 的编译器，以及 Windows 资源编译器（MSVC 或 MinGW 工具链）：
 
-1. 解压后选择 File → Open，打开含有 CMakeLists.txt 的 gem_match 文件夹。
-2. 等待 CMake 加载完成，在运行配置中选中 `gem_console`，点击绿色运行按钮。
-3. 在控制台输入 `3 3 4 3` 后按回车。每轮从左到右显示消除、下落、补充三个阶段，点号表示空位。三轮累计分数依次为 30、60、90。
-
-控制台使用从 1 开始的行列号。输入四个用空格分隔的数字，依次表示第一颗的行、列和第二颗的行、列。每次输入后按回车。
-
-| 输入 | 作用 |
-|---|---|
-| `h` | 用二叉树比较走法，显示首轮消除最多的交换坐标及首轮得分 |
-| `u` | 从栈顶取回上一步的棋盘、总分和随机数状态，一次撤销这步的全部连消 |
-| `r` | 回到初始棋盘，清零分数及撤销记录 |
-| `q` | 显示最终分数并退出 |
-
-演示撤销时在三轮连消后输入 `u`，再输入 `3 3 4 3`，可以逐轮对照补充结果。程序使用固定种子 142。运行自动测试时选择 `gem_tests`，控制台应显示 9 组原有检查、同盘测试及 20 条独立棋盘记录，末行是 ALL PASSED。
-
-gem 是核心算法静态库。界面组可在同一 CMake 工程中用 `target_link_libraries(界面目标名 PRIVATE gem)` 链接它。CTest 依次检查原有算法和独立棋盘。
-
-## 命令行运行
-
-在解压目录打开 Visual Studio 2022 的 x64 Native Tools Command Prompt，执行
-
-```bat
-cl /utf-8 /std:c11 /W4 /WX gem.c boards.c tests.c /Fe:tests.exe
-tests.exe
+```bash
+cmake -S . -B build -DGEM_BUILD_GUI=ON
+cmake --build build --config Release
 ```
 
-使用支持 C11 的 GCC 时可执行
+在 CLion 中也可以直接打开含 `CMakeLists.txt` 的目录，选择 `gem_gui` 运行。只需要 C 语言核心/控制台时：
 
-```sh
-gcc -std=c11 -Wall -Wextra gem.c boards.c tests.c -o tests
+```bash
+cmake -S . -B build -DGEM_BUILD_GUI=OFF
+cmake --build build
 ```
 
-Windows 运行 .\tests.exe，Linux 运行 ./tests。末行应为 ALL PASSED。提交给界面组时只需加入 gem.c 和 gem.h，测试文件自带 main。
+### 测试
 
-## 接入示例
-
-```c
-#include "gem.h"
-
-void example_turn(void)
-{
-    Game game;
-    Report report;
-    init(&game, 142);
-    Move m = {{2,2}, {3,2}};
-    if (play(&game, m, &report) == OK_MOVE) {
-        /* 读取 game.now.cell 绘制棋盘，game.now.score 为 90。
-           report.rounds 为 3，前三个 cleared 元素依次为 3、3、3。
-           report.frames[0] 的 after_clear、after_fall、after_refill
-           分别保存首轮的消除、下落、补充快照。 */
-        undo(&game);
-    }
-}
+```bash
+cmake -S . -B build -DGEM_BUILD_GUI=OFF
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-实际对局在开始时调用一次 init，后续点击事件共用同一个 Game。界面显示第 3 行第 3 列时传入 (2,2)。每行恰好存 6 个字符，打印可用 printf("%.6s", game.now.cell[r])。自定义局面须填满且 scan 返回的 count 为 0。
+核心测试入口为 `gem_tests`，图形交互测试入口为 `gem_ui_tests`。各版本的具体测试结果见 [docs/TEST_EVIDENCE.md](docs/TEST_EVIDENCE.md)。
 
-play 返回 BAD_POS 表示越界或不相邻，NO_MATCH 表示交换未形成三连，FULL_HISTORY 表示 32 次撤销记录已满，ROUND_LIMIT 表示第 64 轮结束后仍有匹配。失败时保留原局面，报告轮数清零。历史满后当前实现需先撤销或重新初始化才能接受有效走法。hint 返回 0 表示无可行走法，此时不读取输出坐标。
+## 项目管理
 
-## 测试与答辩
+- 看板：[GemMatch 迭代看板](https://github.com/users/vxcip/projects/1)（Todo / In Progress / Done）
+- 里程碑：v1.0、v2.0、v3.0、v3.1、v4.0、v5.0
+- 当前已完成迭代的 Issue 已关闭；V5 的界面接入、音效/特殊宝石、Windows CI 作为待办保留。
+- 版本管理约定、标签体系和后续流程见 [docs/PROJECT_MANAGEMENT.md](docs/PROJECT_MANAGEMENT.md)。
+- 课程建议的角色分工与当前维护说明见 [docs/ROLES.md](docs/ROLES.md)。
 
-| 课件第 8 页要求 | tests.c 中的函数 | 判断依据 |
-|---|---|---|
-| 无效交换 | invalid | 相邻交换无匹配时，棋盘、分数、种子、栈深均保持原值 |
-| 交叉匹配 | cross | 第 3 行第 3、4 列交换，横竖各三颗，中心共享，合计 5 颗 50 分 |
-| 连续级联 | replay | 种子 142 三轮共 90 分，逐格比对最终棋盘，无空位、无残留三连，一次撤销后重走结果一致 |
-| 边界格 | invalid、extra | 四条边合法相邻交换、四方向越界、末列三至六连 |
+### 分支与标签
 
-演示时可把 replay 的种子从 1 换到 142，观察相同交换如何触发不同的补充序列。两个期望棋盘已在 main 中写死，修改下落方向或补充顺序会触发检查。
+```text
+main                     第三版图形界面成品 + 项目管理文档
+release/v3-ui-final      第三版成品稳定分支
+iteration/v1-core        V1 固定棋盘核心
+iteration/v2-boards      V2 独立棋盘
+iteration/v3-showcase    V3 同盘演示
+iteration/v4-demos       V4 十例演示与双模式控制台（预研）
+```
 
-- 栈保存一次交换前的完整局面。只存两个坐标无法找回被消除的宝石。structures 用连续入栈和逆序出栈检查后进先出，extra 检查栈满时回滚。
-- 队列保存本轮待消除坐标。seen 负责去重，队列负责按发现顺序处理。structures 用全红棋盘检验容量和队尾绕回。
-- 二叉树用于扩展提示。叶子表示 60 种相邻交换，59 个内部结点逐层比较，根保存首轮消除数最多的走法。advice 逐一试走核对最大值，并检查无解棋盘。若只求一次最大值，线性遍历也能完成，树便于展示每组候选的比较过程。
-- 若棋盘有 M 个格子，一轮扫描、消除、下落合计 O(M)，K 轮为 O(KM)。栈顶移动和单次入队、出队为 O(1)，复制整个快照需 O(M)，H 个快照占 O(HM)。提示枚举 O(M) 个候选，每次复制和扫描为 O(M)，总时间 O(M²)，树占 O(M) 空间。
+标签：`v1.0`、`v2.0`、`v3.0`、`v3.1-ui`、`v4.0`。
 
+## 仓库结构（main）
+
+```text
+.
+├─ CMakeLists.txt               C11 核心 + C++14 GUI 工程
+├─ gem.c / gem.h                核心算法
+├─ boards.c / boards.h          独立棋盘解析与执行
+├─ main.c                       控制台演示
+├─ tests.c                      核心/独立棋盘/同盘测试
+├─ ui.c / ui.h                  C11 交互状态机
+├─ win_main.c                   Win32 窗口和输入
+├─ draw.cpp / draw.h            GDI+ 绘制层
+├─ ui_tests.c                   UI 输入与动画回归测试
+├─ assets.rc / assets/          嵌入资源
+├─ results.txt                  v3.1 核心测试结果
+├─ docs/                        版本、项目管理、测试证据与测试报告
+├─ .github/                     Issue 模板与核心 CI
+├─ README.md
+└─ CHANGELOG.md
+```
+
+V1–V4 的源码不堆叠在 `main` 目录中，而是分别保存在对应分支和标签，便于按版本追溯与比较。
+
+## 测试与文档
+
+| 文档 | 用途 |
+| --- | --- |
+| [docs/ITERATIONS.md](docs/ITERATIONS.md) | 四轮迭代与 V3 成品的详细变更、限制和证据 |
+| [docs/PROJECT_MANAGEMENT.md](docs/PROJECT_MANAGEMENT.md) | 里程碑、Issue、看板、标签、分支和发布流程 |
+| [docs/TEST_EVIDENCE.md](docs/TEST_EVIDENCE.md) | 各版本测试命令、PASS 数量和结果文件 |
+| [docs/ROLES.md](docs/ROLES.md) | 按课程建议划分的模块角色与维护说明 |
+| [docs/V3_FINAL_README.md](docs/V3_FINAL_README.md) | 第三版成品的原始运行与设计说明 |
+
+当前仓库用于课程项目展示与迭代管理；如需公开发布或再分发，请先由团队确认并补充适用的许可证。

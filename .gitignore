@@ -1,0 +1,31 @@
+# CMake / build output
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+CTestTestfile.cmake
+compile_commands.json
+
+# Visual Studio / CLion
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.idb
+*.obj
+*.o
+*.a
+*.lib
+.vs/
+.idea/
+cmake-build-*/
+
+# Test/coverage output
+Testing/
+*.log
+
+# Local downloads / archives
+*.zip
+*.7z

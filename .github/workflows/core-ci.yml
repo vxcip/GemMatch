@@ -1,0 +1,23 @@
+name: Core CI
+
+on:
+  push:
+    branches: [main, iteration/v4-demos]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Configure (C core, GUI off)
+        run: cmake -S . -B build -DGEM_BUILD_GUI=OFF -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
