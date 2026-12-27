@@ -12,15 +12,16 @@
 | v3.1-ui | `v3.1-ui` | `gem_tests` / `gem_ui_tests` | 45 条 PASS + UI 测试通过 | [results.txt](https://github.com/vxcip/GemMatch/blob/v3.1-ui/results.txt) |
 | v4.0 | `v4.0` | `gem_tests` | 45 条 PASS，`ALL PASSED` | [results.txt](https://github.com/vxcip/GemMatch/blob/v4.0/results.txt) |
 | **v4.1-ui** | `main` | `gem_tests` | **45 条 PASS，`ALL PASSED`** | [results.txt](../results.txt) |
-| **v4.1-ui** | `main` | `gem_ui_tests` | **4 组输出，`ALL UI TESTS PASSED`** | [ui-results.txt](../ui-results.txt) |
+| **v4.1-ui** | `main` | `gem_ui_tests` | **5 组输出，`ALL UI TESTS PASSED`** | [ui-results.txt](../ui-results.txt) |
 
-`v4.1-ui` 的 UI 测试包含：
+`main` 的 UI 测试包含：
 
 ```text
 PASS pointer, keyboard, bounds, selection, drag, hint, undo, replay, modes
 PASS 7 showcase groups (16 moves), animation phases, lock and scoring
 PASS no moves and history limit
 PASS A01-A10 demo mode, auto animation, wrap and restart
+PASS start menu, match preview, rules, input isolation, resume, undo, demo and exit
 ALL UI TESTS PASSED
 ```
 

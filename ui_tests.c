@@ -217,12 +217,109 @@ static void demos(void)
     puts("PASS A01-A10 demo mode, auto animation, wrap and restart");
 }
 
+static void button_click(UI *u, Button b)
+{
+    Box r=ui_buttons[b];
+    ui_press(u,r.x+r.w/2,r.y+r.h/2);
+    CHECK(u->pressed==b);
+    ui_release(u,r.x+r.w/2,r.y+r.h/2);
+}
+
+static void menu(void)
+{
+    UI u;
+    ui_start(&u);
+    CHECK(u.page==PAGE_MENU && !u.resume && u.menuFocus==MENU_PLAY);
+    State start=u.game.now;
+    /* 主菜单覆盖了棋盘，点击空白区或跨按钮松开都不能触发棋盘操作。 */
+    CHECK(!ui_enabled(&u,DEMO) && !ui_enabled(&u,HINT));
+    click(&u,1,1);
+    ui_action(&u,SHOWCASE);
+    ui_select(&u,(Pos){2,2});
+    CHECK(!ui_inside(u.hover) && u.phase==IDLE && u.mode==CLASSIC);
+    Box p=ui_buttons[MENU_PLAY], q=ui_buttons[MENU_QUIT];
+    ui_hover(&u,p.x+10,p.y+10);
+    CHECK(ui_animating(&u) && !ui_busy(&u) && ui_enabled(&u,MENU_PLAY));
+    ui_advance(&u,200);
+    CHECK(u.previewMs==200);
+    ui_advance(&u,5000);
+    CHECK(!ui_animating(&u) && u.previewMs==PREVIEW_END_MS);
+    same(&start,&u.game.now);
+    ui_hover(&u,-1,-1);
+    CHECK(u.previewMs==0);
+    ui_press(&u,p.x+1,p.y+1);
+    ui_release(&u,q.x+1,q.y+1);
+    CHECK(u.page==PAGE_MENU && u.pressed==NONE);
+    ui_press(&u,q.x+1,q.y+1);
+    ui_unpress(&u);
+    ui_release(&u,q.x+1,q.y+1);
+    CHECK(u.page==PAGE_MENU);
+    ui_key(&u,-1,0);
+    CHECK(u.menuFocus==MENU_QUIT);
+    ui_key(&u,1,0);
+    CHECK(u.menuFocus==MENU_PLAY);
+    ui_key(&u,1,0);
+    CHECK(u.menuFocus==MENU_RULES);
+    ui_key(&u,0,1);
+    CHECK(u.menuFocus==MENU_QUIT);
+    ui_key(&u,0,-1);
+    ui_key(&u,0,0);
+    CHECK(u.page==PAGE_RULES && !ui_enabled(&u,MENU_QUIT));
+    ui_action(&u,DEMO);
+    ui_action(&u,MENU_QUIT);
+    CHECK(u.page==PAGE_RULES && !ui_busy(&u));
+    button_click(&u,RULES_BACK);
+    button_click(&u,MENU_RULES);
+    ui_back(&u);
+    CHECK(u.page==PAGE_MENU && !u.resume);
+    ui_key(&u,0,0);
+    CHECK(u.page==PAGE_BOARD && !ui_enabled(&u,MENU_QUIT));
+    same(&start,&u.game.now);
+    click(&u,1,1);
+    ui_back(&u);
+    CHECK(u.page==PAGE_BOARD && u.phase==IDLE);
+    click(&u,3,3);
+    click(&u,4,3);
+    ui_back(&u);
+    CHECK(ui_busy(&u) && u.page==PAGE_BOARD);
+    ui_advance(&u,5000);
+    State after=u.game.now;
+    CHECK(after.score==90);
+    button_click(&u,TO_MENU);
+    CHECK(u.page==PAGE_MENU && u.resume);
+    button_click(&u,MENU_RULES);
+    ui_key(&u,0,0);
+    ui_action(&u,RESTART);
+    button_click(&u,MENU_PLAY);
+    CHECK(u.page==PAGE_BOARD && u.game.history.top==1 && u.chains[1]==3);
+    same(&after,&u.game.now);
+    ui_action(&u,UNDO);
+    same(&start,&u.game.now);
+    ui_action(&u,DEMO);
+    ui_advance(&u,5000);
+    ui_action(&u,NEXT);
+    ui_advance(&u,5000);
+    ui_back(&u);
+    CHECK(u.page==PAGE_MENU);
+    button_click(&u,MENU_PLAY);
+    CHECK(u.page==PAGE_BOARD && u.mode==DEMO && u.demo==1 && u.notice==FINISHED);
+    button_click(&u,TO_MENU);
+    button_click(&u,MENU_QUIT);
+    CHECK(u.page==PAGE_QUIT);
+    ui_start(&u);
+    ui_key(&u,-1,0);
+    ui_key(&u,0,0);
+    CHECK(u.page==PAGE_QUIT);
+    puts("PASS start menu, match preview, rules, input isolation, resume, undo, demo and exit");
+}
+
 int main(void)
 {
     inputs();
     showcase();
     limits();
     demos();
+    menu();
     puts("ALL UI TESTS PASSED");
     return 0;
 }

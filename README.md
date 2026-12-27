@@ -19,6 +19,8 @@
 - 核心算法为 C11；交互状态机为 C11；GDI+ 绘图层为 C++14；资源由 `.rc` 编入可执行文件。
 - 附带 `gem_tests`、`gem_ui_tests`，以及保留的控制台 `gem_console`（`s` 预设 / `b` 自填独立棋盘）。
 
+![月夜主菜单](docs/screenshots/v4_menu.jpg)
+
 ![第四版经典棋盘](docs/screenshots/v4_classic.jpg)
 
 ![第四版实例演示 A01](docs/screenshots/v4_demo_a01.jpg)
@@ -38,7 +40,7 @@ https://github.com/vxcip/GemMatch/releases/tag/v4.1-ui
 | v3.0 | `iteration/v3-showcase` / `v3.0` | 6×6 同盘七组演示 S01–S07、`s` 命令 | 完成 | 45 条 PASS |
 | v3.1-ui | `v3.1-ui` | 第三版图形界面成品（上一稳定版） | 完成 | 45 条核心 PASS + UI 测试 |
 | v4.0 | `iteration/v4-demos` / `v4.0` | 控制台独立棋盘与同盘演示融合、A01–A10 预设 | 预研，Pre-release | 45 条 PASS |
-| v4.1-ui | `main` / `release/v4-ui-final` / `v4.1-ui` | **第四版图形界面成品**：A01–A10 接入 GUI，当前交付 | **当前稳定版** | 45 条核心 PASS + 4 组 UI 测试 |
+| v4.1-ui | `main` / `release/v4-ui-final` / `v4.1-ui` | **第四版图形界面成品**：A01–A10 接入 GUI，当前交付 | **当前稳定版** | 45 条核心 PASS + 5 组 UI 测试（main） |
 
 > **版本策略**：`main` 保持第四版图形界面成品稳定；`v4.0` 是控制台预研分支的预发布；`v3.1-ui` 保留为上一稳定成品。V5 的界面扩展和 Windows CI 作为后续 Issue 保留。
 
@@ -53,7 +55,7 @@ cmake -S . -B build -DGEM_BUILD_GUI=ON
 cmake --build build --config Release
 ```
 
-在 CLion 中也可以直接打开含 `CMakeLists.txt` 的目录，选择 `gem_gui` 运行。启动后默认进入经典棋盘；顶部模式按钮可切换“经典棋盘 / 同盘演示 / 实例演示”。
+在 CLion 中也可以直接打开含 `CMakeLists.txt` 的目录，选择 `gem_gui` 运行。启动后先进入主菜单，选择“开始游戏”打开经典棋盘。按 M 返回菜单可保留本次对局，退出程序后进度不保留。顶部模式按钮可切换“经典棋盘 / 同盘演示 / 实例演示”。
 
 实例演示中：
 

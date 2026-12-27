@@ -11,7 +11,12 @@ const Box ui_buttons[BUTTON_END] = {
     {871,550,122,50},      /* RESTART */
     {901,193,84,44},       /* DEMO */
     {740,432,122,42},      /* PREV */
-    {871,432,122,42}       /* NEXT */
+    {871,432,122,42},      /* NEXT */
+    {801,631,126,40},      /* TO_MENU */
+    {150,351,320,70},      /* MENU_PLAY */
+    {150,445,153,52},      /* MENU_RULES */
+    {317,445,153,52},      /* MENU_QUIT */
+    {438,603,244,56}       /* RULES_BACK */
 };
 static const Pos outside = {-1,-1};
 static const int duration[] = {0, 0, 205, 245, 350, 260, 290};
@@ -77,9 +82,47 @@ void ui_init(UI *u, Button mode)
     else init(&u->game, 142);
 }
 
+/* 翻页不重新初始化棋盘，保留当前模式、进度和撤销栈。 */
+static void open_page(UI *u, Page page)
+{
+    u->page = page;
+    u->previewMs = 0;
+    ui_unpress(u);
+    u->hover = outside;
+    u->hot = NONE;
+    u->keyboard = 0;
+    u->menuFocus = page == PAGE_RULES ? RULES_BACK : MENU_PLAY;
+}
+
+void ui_start(UI *u)
+{
+    ui_init(u, CLASSIC);
+    open_page(u, PAGE_MENU);
+}
+
+void ui_back(UI *u)
+{
+    if (u->page == PAGE_RULES) ui_action(u, RULES_BACK);
+    else if (u->page == PAGE_BOARD) {
+        if (u->phase == SELECTED || u->notice == ADVICE) ui_cancel(u);
+        else ui_action(u, TO_MENU);
+    }
+}
+
 int ui_busy(const UI *u)
 {
     return u->phase >= SWAP;
+}
+
+/* 菜单的三连预览只有绘图进度，不能锁住按钮或改变实际对局。 */
+static int previewing(const UI *u)
+{
+    return u->page == PAGE_MENU && (u->keyboard ? u->menuFocus : u->hot) == MENU_PLAY;
+}
+
+int ui_animating(const UI *u)
+{
+    return ui_busy(u) || (previewing(u) && u->previewMs < PREVIEW_END_MS);
 }
 
 static int blocked(const UI *u)
@@ -87,14 +130,27 @@ static int blocked(const UI *u)
     return u->notice == NO_MOVES || u->notice == STACK_FULL;
 }
 
+/* 不同页面复用逻辑坐标，隐藏控件不参与命中测试。 */
+static int visible(const UI *u, Button b)
+{
+    switch (u->page) {
+    case PAGE_MENU: return b == MENU_PLAY || b == MENU_RULES || b == MENU_QUIT;
+    case PAGE_RULES: return b == RULES_BACK;
+    case PAGE_BOARD:
+        if (b == PREV || b == NEXT) return u->mode == DEMO;
+        return b >= CLASSIC && b <= TO_MENU;
+    default: return 0;
+    }
+}
+
 int ui_enabled(const UI *u, Button b)
 {
-    if (b <= NONE || b >= BUTTON_END || ui_busy(u)) return 0;
+    if (!visible(u, b) || ui_busy(u)) return 0;
+    if (u->page != PAGE_BOARD || b == TO_MENU) return 1;
     if (u->mode == DEMO) {
         return b == DEMO || b == PREV || b == NEXT || b == RESTART ||
                b == CLASSIC || b == SHOWCASE;
     }
-    if (b == PREV || b == NEXT) return 0;
     if (b == UNDO) return u->game.history.top > 0;
     if (b == HINT) return !blocked(u);
     return 1;
@@ -109,7 +165,7 @@ void ui_unpress(UI *u)
 void ui_cancel(UI *u)
 {
     ui_unpress(u);
-    if (u->mode == DEMO) return;
+    if (u->page != PAGE_BOARD || u->mode == DEMO) return;
     if (ui_busy(u) || blocked(u)) return;
     u->selected = outside;
     u->phase = IDLE;
@@ -131,6 +187,17 @@ void ui_action(UI *u, Button b)
 {
     if (!ui_enabled(u, b)) return;
     ui_unpress(u);
+    switch (b) {
+    case TO_MENU:
+        u->resume = 1;
+        open_page(u, PAGE_MENU);
+        return;
+    case MENU_PLAY: open_page(u, PAGE_BOARD); return;
+    case MENU_RULES: open_page(u, PAGE_RULES); return;
+    case MENU_QUIT: open_page(u, PAGE_QUIT); return;
+    case RULES_BACK: open_page(u, PAGE_MENU); return;
+    default: break;
+    }
     if (b == RESTART) {
         if (u->mode == DEMO) ui_demo_load(u, u->demo);
         else ui_init(u, u->mode);
@@ -185,7 +252,7 @@ static void exchange(UI *u, Pos a, Pos b)
 
 void ui_select(UI *u, Pos p)
 {
-    if (u->mode == DEMO || ui_busy(u) || blocked(u) || !ui_inside(p)) return;
+    if (u->page != PAGE_BOARD || u->mode == DEMO || ui_busy(u) || blocked(u) || !ui_inside(p)) return;
     u->cursor = p;
     if (u->phase == SELECTED) {
         if (ui_equal(u->selected,p)) { ui_cancel(u); return; }
@@ -198,6 +265,20 @@ void ui_select(UI *u, Pos p)
 
 void ui_key(UI *u, int dr, int dc)
 {
+    if (u->page != PAGE_BOARD) {
+        ui_unpress(u);
+        u->keyboard = 1;
+        u->hot = NONE;
+        if (!dr && !dc) ui_action(u, u->menuFocus);
+        else if (u->page == PAGE_MENU) {
+            if (dc) u->menuFocus = dc < 0 ? MENU_RULES : MENU_QUIT;
+            else if (u->menuFocus == MENU_PLAY)
+                u->menuFocus = dr > 0 ? MENU_RULES : MENU_QUIT;
+            else u->menuFocus = MENU_PLAY;
+            if (!previewing(u)) u->previewMs = 0;
+        }
+        return;
+    }
     if (u->mode == DEMO) {
         if (ui_busy(u)) return;
         if (dc < 0) ui_action(u, PREV);
@@ -216,14 +297,20 @@ void ui_hover(UI *u, int x, int y)
 {
     u->hover = outside;
     u->hot = NONE;
-    if (x >= GRID_X && y >= GRID_Y &&
+    if (u->page != PAGE_BOARD) {
+        u->keyboard = 0;
+        if (u->page == PAGE_MENU) u->menuFocus = MENU_PLAY;
+    }
+    if (u->page == PAGE_BOARD && x >= GRID_X && y >= GRID_Y &&
         x < GRID_X+N*TILE && y < GRID_Y+N*TILE)
         u->hover = (Pos){(y-GRID_Y)/TILE,(x-GRID_X)/TILE};
     for (int b=CLASSIC; b<BUTTON_END; ++b) {
+        if (!visible(u,(Button)b)) continue;
         Box rect = ui_buttons[b];
         if (x>=rect.x && x<rect.x+rect.w && y>=rect.y && y<rect.y+rect.h)
             u->hot = (Button)b;
     }
+    if (!previewing(u)) u->previewMs = 0;
 }
 
 void ui_press(UI *u, int x, int y)
@@ -232,7 +319,7 @@ void ui_press(UI *u, int x, int y)
     if (ui_busy(u)) return;
     u->keyboard = 0;
     if (ui_enabled(u,u->hot)) u->pressed = u->hot;
-    else if (u->mode != DEMO && !blocked(u)) u->down = u->hover;
+    else if (u->page == PAGE_BOARD && u->mode != DEMO && !blocked(u)) u->down = u->hover;
 }
 
 void ui_release(UI *u, int x, int y)
@@ -243,7 +330,7 @@ void ui_release(UI *u, int x, int y)
     ui_unpress(u);
     if (ui_busy(u)) return;
     if (button != NONE && button == u->hot) ui_action(u,button);
-    else if (u->mode != DEMO && ui_inside(from) && ui_inside(to) && !blocked(u)) {
+    else if (u->page == PAGE_BOARD && u->mode != DEMO && ui_inside(from) && ui_inside(to) && !blocked(u)) {
         if (ui_equal(from,to)) ui_select(u,to);
         else if (adjacent(from,to)) {
             u->cursor = to;
@@ -259,7 +346,15 @@ void ui_release(UI *u, int x, int y)
 /* 计时器只推进状态。跨过帧边界时保留剩余时间，不用 Sleep 阻塞消息循环。 */
 void ui_advance(UI *u, int ms)
 {
-    if (!ui_busy(u) || ms <= 0) return;
+    if (ms <= 0) return;
+    if (u->page != PAGE_BOARD) {
+        if (previewing(u)) {
+            int left = PREVIEW_END_MS - u->previewMs;
+            u->previewMs += ms < left ? ms : left;
+        }
+        return;
+    }
+    if (!ui_busy(u)) return;
     u->elapsed += ms;
     while (ui_busy(u) && u->elapsed >= duration[u->phase]) {
         u->elapsed -= duration[u->phase];

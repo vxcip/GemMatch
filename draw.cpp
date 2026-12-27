@@ -180,14 +180,179 @@ void panel(Graphics &g)
     label(g,L"连消",side+36,385,18,0xfff0f2ff,true);
 }
 
-void static_layer(int w,int h)
+// 菜单的星空、字标和宝石只在翻页或缩放时绘制一次。
+void glow(Graphics &g,float x,float y,float rx,float ry,ARGB tint)
 {
+    GraphicsPath path;
+    path.AddEllipse(x-rx,y-ry,2*rx,2*ry);
+    PathGradientBrush fill(&path);
+    fill.SetCenterColor(tint);
+    Color edge(tint & 0x00ffffff);
+    int n=1;
+    fill.SetSurroundColors(&edge,&n);
+    g.FillPath(&fill,&path);
+}
+
+void menu_art(Graphics &g)
+{
+    glow(g,309,330,365,286,0xee0a1037);
+    glow(g,800,316,300,300,0x85556eff);
+    label(g,L"G E M    M A T C H",310,157,20,gold,true,latin);
+    for(int d:{-1,1}){
+        line(g,310+d*113,158,310+d*164,158,gold);
+        diamond(g,310+d*174,158,4,gold);
+    }
+    FontFamily kai(L"KaiTi"), fallback(sans);
+    GraphicsPath path;
+    StringFormat fmt;
+    fmt.SetAlignment(StringAlignmentCenter);
+    fmt.SetLineAlignment(StringAlignmentCenter);
+    path.AddString(L"宝石消消乐",-1,kai.GetLastStatus()==Ok?&kai:&fallback,
+                   FontStyleRegular,84,PointF(310,239),&fmt);
+    Pen edge(0xff11113c,9),rim(0xffffe3a8,2);
+    edge.SetLineJoin(LineJoinRound);
+    rim.SetLineJoin(LineJoinRound);
+    LinearGradientBrush fill(Point(0,208),Point(0,286),0xfffffbdf,0xffffbe64);
+    g.DrawPath(&edge,&path);
+    g.DrawPath(&rim,&path);
+    g.FillPath(&fill,&path);
+    sparkle(g,310,308,9,gold);
+    for(int d:{-1,1}) diamond(g,310+d*24,308,3,gold);
+}
+
+void preview(Graphics &g,const UI &u)
+{
+    GraphicsState saved=g.Save();
+    g.TranslateTransform(794,318);
+    g.RotateTransform(10);
+    box(g,-174,-166,348,350,30,0xff362755,0xff2d1935);
+    box(g,-174,-174,348,348,30,0xffffefa7,0xffbb7539,ivory,2);
+    box(g,-168,-168,336,336,25,0xff485298,0xff181944,0xff55314c,3);
+    box(g,-155,-155,310,310,14,0xff0b1135,0xff101138,gold,1);
+    for(int i:{-1,1}) for(int j:{-1,1}){
+        diamond(g,i*158,j*158,11,gold);
+        diamond(g,i*158,j*158,7,0xff2197be);
+        diamond(g,i*158,j*158,4,ivory);
+    }
+    float t=std::min(1.f,u.previewMs/(float)PREVIEW_SWAP_MS);
+    t=t*t*(3-2*t);
+    bool match=t>=1;
+    const int gems[]={1,4,3,0,3,0,2,0,1};
+    for(int i=0;i<9;++i){
+        float x=(i%3-1)*101.f,y=(i/3-1)*101.f;
+        bool lit=match && i/3==1;
+        box(g,x-49,y-49,98,98,9,lit?0xff99385a:0xff354685,0xff15204b,lit?gold:0xff576ea8,lit?3:1);
+    }
+    for(int i=0;i<9;++i){
+        float x=(i%3-1)*101.f,y=(i/3-1)*101.f;
+        if(i==4)y+=101*t;
+        if(i==7)y-=101*t;
+        g.DrawImage(jewels[gems[i]].get(),RectF(x-46,y-46,92,92));
+    }
+    if(match){
+        float pulse=sinf(3.14159f*(u.previewMs-PREVIEW_SWAP_MS)/(PREVIEW_END_MS-PREVIEW_SWAP_MS));
+        for(int i:{-1,0,1}) sparkle(g,i*101.f-24,-24,9+17*pulse,ivory);
+    }
+    sparkle(g,-141,-172,18,ivory);
+    sparkle(g,171,99,12,ivory);
+    g.Restore(saved);
+}
+
+
+void rules_art(Graphics &g)
+{
+    const float cx=VIEW_W*.5f;
+    box(g,198,67,724,510,30,0xfa22396d,0xff141e49,0xff8ab4f4,1.6f);
+    box(g,204,73,712,498,25,0,0,0x5068a8ff,1);
+    label(g,L"游戏说明",cx,121,35,ivory,true);
+    for (int dir:{-1,1}) {
+        sparkle(g,cx+dir*112,122,8,gold);
+        line(g,cx+dir*133,122,cx+dir*228,122,0x6385b5ed);
+    }
+    // 两幅图共用同一对相邻宝石，交换后上排三颗红心相连。
+    const int ids[][6]={{0,3,0,2,0,1},{0,0,0,2,3,1}};
+    for (int k=0;k<2;++k) {
+        float left=cx+(k?72:-240);
+        for (int i=0;i<6;++i) {
+            float x=left+56*(i%3), y=171.f+56*(i/3);
+            bool marked=k?i<3:i%3==1;
+            box(g,x,y,52,52,8,0xff365593,0xff192959,marked?gold:0xff5773ab,marked?2.f:1.f);
+            g.DrawImage(jewels[ids[k][i]].get(),RectF(x+3,y+3,46,46));
+        }
+    }
+    line(g,cx-32,224,cx+32,224,gold,3.5f);
+    line(g,cx+20,213,cx+32,224,gold,3.5f);
+    line(g,cx+20,235,cx+32,224,gold,3.5f);
+    label(g,L"上下交换中间两颗",cx-158,303,17,mist);
+    label(g,L"三颗红心消除，得 30 分",cx+154,303,17,gold);
+    line(g,253,333,867,333,0x6187ace3);
+    auto row=[&](float y,const wchar_t *title,const wchar_t *body) {
+        label(g,title,309,y,18,gold,true);
+        StringFormat fmt;
+        fmt.SetLineAlignment(StringAlignmentCenter);
+        Font font(sans,17,FontStyleRegular,UnitPixel);
+        SolidBrush ink(0xffedf5ff);
+        g.DrawString(body,-1,&font,PointF(378,y),&fmt,&ink);
+    };
+    row(371,L"交换",L"点击或拖动上下、左右相邻的宝石。无消除时自动换回。");
+    row(413,L"计分",L"横竖连成三颗或更多同色宝石即可消除，每颗 10 分。");
+    row(455,L"连消",L"宝石下落后若再次连成一排，会继续消除并累加得分。");
+    row(497,L"操作",L"H 提示　 U 撤销　 R 重开　 M 返回主菜单");
+    row(539,L"模式",L"C 经典棋盘　 S 同盘演示　 D 实例演示（← → 切换）");
+}
+
+void menu_button(Graphics &g,const UI &u,Button b,const wchar_t *text)
+{
+    const Box &r=ui_buttons[b];
+    bool home=b==TO_MENU || b==MENU_RULES || b==MENU_QUIT;
+    bool active=ui_enabled(&u,b) && (b==u.hot || (u.keyboard && b==u.menuFocus));
+    bool down=active && b==u.pressed;
+    float x=(float)r.x,y=(float)r.y+(down?3:0),w=(float)r.w,h=(float)r.h;
+    float cx=x+w/2,cy=y+h/2,radius=home?11.f:16.f;
+    if (b==MENU_PLAY) {
+        box(g,x,y+5,w,h,21,0xff8f4c22,0xff60294a);
+        box(g,x,y,w,h,21,active?0xfffffff1:0xffffeda8,active?0xffffbe58:0xffeca34d,ivory,2);
+        box(g,x+5,y+5,w-10,h-10,17,0,0,0xffa76830,1);
+        for(int d:{-1,1}) diamond(g,cx+d*122,cy,5,0xff864930);
+        label(g,text,cx,cy-1,27,0xff372041,true);
+        return;
+    }
+    if (!down) box(g,x,y+5,w,h,radius,0x6d0b1538,0xcf0a1234);
+    ARGB start=active?0xff608bee:home?0xee364f8c:0xff4b6ec6;
+    ARGB end=active?0xff294688:home?0xee1a2c56:0xff1b2d5f;
+    box(g,x,y,w,h,radius,down?end:start,down?start:end,
+        active?gold:0xfff3d091,home?1.25f:1.9f);
+    if (!home) {
+        box(g,x+4,y+4,w-8,h-8,radius-4,0,0,0x9279adff,1.15f);
+        line(g,x+radius,y+5,x+w-radius,y+5,0x4acff3ff,1);
+        if (active) {
+            sparkle(g,x-22,cy,8,gold);
+            sparkle(g,x+w+22,cy,8,gold);
+        }
+    }
+    float size=home?18.f:22.f;
+    label(g,text,cx,cy+1,size,0xaa0c1840,true);
+    label(g,text,cx,cy-1,size,active?ivory:0xfff1faff,true);
+}
+
+
+Page cached_page;
+void static_layer(int w,int h,Page page)
+{
+    cached_page=page;
     buffer.reset(new Bitmap(w,h,PixelFormat32bppPARGB));
     backdrop.reset(new Bitmap(w,h,PixelFormat32bppPARGB));
     Graphics g(backdrop.get());
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     g.DrawImage(valley.get(),0,0,w,h);
+    if (page!=PAGE_BOARD) {
+        prepare(g,w,h);
+
+        if (page==PAGE_RULES) rules_art(g);
+        else menu_art(g);
+        return;
+    }
     prepare(g,w,h);
     board(g);
     title(g);
@@ -290,6 +455,7 @@ void status(Graphics &g,const UI &u)
     } else if (ui_enabled(&u,u.hot) && u.hot!=u.mode &&
                !(u.notice==ADVICE && u.hot==HINT) && !(u.notice==UNDONE && u.hot==UNDO)) {
         switch (u.hot) {
+        case TO_MENU: swprintf(msg,100,L"M  返回主菜单，保留当前进度"); break;
         case HINT: swprintf(msg,100,L"H  查看首轮消除最多的走法"); break;
         case CLASSIC: swprintf(msg,100,L"C  切换到经典棋盘，分数和历史将重置"); break;
         case SHOWCASE: swprintf(msg,100,L"S  切换到同盘演示，分数和历史将重置"); break;
@@ -467,30 +633,41 @@ void draw_to_logical(int w,int h,int *x,int *y)
 
 void draw_window(HDC dc,int w,int h,const UI *ui)
 {
-    if (!backdrop || (int)backdrop->GetWidth()!=w || (int)backdrop->GetHeight()!=h)
-        static_layer(w,h);
-    Frame f;
-    ui_frame(ui,&f);
+    if (!backdrop || cached_page!=ui->page ||
+        (int)backdrop->GetWidth()!=w || (int)backdrop->GetHeight()!=h)
+        static_layer(w,h,ui->page);
     {
         Graphics g(buffer.get());
         g.DrawImage(backdrop.get(),0,0,w,h);
         prepare(g,w,h);
-        playfield(g,*ui,f);
-        stats(g,f);
-        button(g,*ui,CLASSIC,L"经典棋盘");
-        button(g,*ui,SHOWCASE,L"同盘演示");
-        button(g,*ui,DEMO,L"实例演示");
-        if (ui->mode==DEMO) {
-            wchar_t cap[64];
-            swprintf(cap,64,L"%ls  %d×%d",ui_demo_name(ui),ui->demoRows,ui->demoCols);
-            label(g,cap,side,411,15,ivory,true);
-            button(g,*ui,PREV,L"上一例");
-            button(g,*ui,NEXT,L"下一例");
+        if (ui->page==PAGE_MENU) {
+            preview(g,*ui);
+            menu_button(g,*ui,MENU_PLAY,ui->resume?L"继续游戏":L"开始游戏");
+            menu_button(g,*ui,MENU_RULES,L"游戏说明");
+            menu_button(g,*ui,MENU_QUIT,L"退出游戏");
+        } else if (ui->page==PAGE_RULES) {
+            menu_button(g,*ui,RULES_BACK,L"返回主菜单");
+        } else {
+            Frame f;
+            ui_frame(ui,&f);
+            playfield(g,*ui,f);
+            stats(g,f);
+            button(g,*ui,CLASSIC,L"经典棋盘");
+            button(g,*ui,SHOWCASE,L"同盘演示");
+            button(g,*ui,DEMO,L"实例演示");
+            if (ui->mode==DEMO) {
+                wchar_t cap[64];
+                swprintf(cap,64,L"%ls  %d×%d",ui_demo_name(ui),ui->demoRows,ui->demoCols);
+                label(g,cap,side,411,15,ivory,true);
+                button(g,*ui,PREV,L"上一例");
+                button(g,*ui,NEXT,L"下一例");
+            }
+            button(g,*ui,HINT,L"提示");
+            button(g,*ui,UNDO,L"撤销");
+            button(g,*ui,RESTART,L"重开");
+            menu_button(g,*ui,TO_MENU,L"主菜单");
+            status(g,*ui);
         }
-        button(g,*ui,HINT,L"提示");
-        button(g,*ui,UNDO,L"撤销");
-        button(g,*ui,RESTART,L"重开");
-        status(g,*ui);
     }
     Graphics screen(dc);
     screen.DrawImage(buffer.get(),0,0,w,h);

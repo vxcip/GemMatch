@@ -10,7 +10,11 @@ extern "C" {
 /* 逻辑像素，渲染与命中测试使用同一套坐标。 */
 enum { VIEW_W=1120, VIEW_H=740, GRID_X=143, GRID_Y=100, TILE=86 };
 typedef struct { int x, y, w, h; } Box;
-typedef enum { NONE, CLASSIC, SHOWCASE, HINT, UNDO, RESTART, DEMO, PREV, NEXT, BUTTON_END } Button;
+typedef enum {
+    NONE, CLASSIC, SHOWCASE, HINT, UNDO, RESTART, DEMO, PREV, NEXT,
+    TO_MENU, MENU_PLAY, MENU_RULES, MENU_QUIT, RULES_BACK, BUTTON_END
+} Button;
+typedef enum { PAGE_BOARD, PAGE_MENU, PAGE_RULES, PAGE_QUIT } Page;
 extern const Box ui_buttons[BUTTON_END];
 typedef enum { IDLE, SELECTED, SWAP, ROLLBACK, CLEARING, DROPPING, REFILLING } Phase;
 typedef enum {
@@ -31,6 +35,9 @@ typedef struct {
     Pos selected, hover, cursor, down;
     int keyboard;
     Button hot;
+    Page page;
+    Button menuFocus;
+    int resume, previewMs;
     /* 第四版新增：独立棋盘预设 A01-A10 的演示状态。 */
     int demo, demoRows, demoCols, demoScanOnly, demoCount, demoScore, demoSteps;
     State demoStart;
@@ -49,7 +56,11 @@ typedef struct {
 } Frame;
 
 void ui_init(UI *ui, Button mode);
+void ui_start(UI *ui);
+void ui_back(UI *ui);
 int ui_busy(const UI *ui);
+int ui_animating(const UI *ui);
+enum { PREVIEW_SWAP_MS=360, PREVIEW_END_MS=950 };
 int ui_enabled(const UI *ui, Button button);
 int ui_inside(Pos p);
 int ui_equal(Pos a, Pos b);

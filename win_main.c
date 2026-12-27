@@ -11,7 +11,7 @@ static int tracking;
 
 static void update_timer(HWND window)
 {
-    if (ui_busy(&game_ui)) {
+    if (ui_animating(&game_ui)) {
         if (!last_tick) {
             last_tick = GetTickCount64();
             if (!SetTimer(window,1,15,NULL)) ui_advance(&game_ui,100000);
@@ -26,7 +26,8 @@ static void update_timer(HWND window)
 static void key_down(WPARAM key)
 {
     switch (key) {
-    case VK_ESCAPE: ui_cancel(&game_ui); break;
+    case VK_ESCAPE: ui_back(&game_ui); break;
+    case 'M': ui_action(&game_ui,TO_MENU); break;
     case VK_UP: ui_key(&game_ui,-1,0); break;
     case VK_DOWN: ui_key(&game_ui,1,0); break;
     case VK_LEFT: ui_key(&game_ui,0,-1); break;
@@ -89,15 +90,19 @@ static LRESULT CALLBACK events(HWND window, UINT msg, WPARAM wp, LPARAM lp)
             }
             Pos prev = game_ui.hover;
             Button old = game_ui.hot;
+            int keyboard = game_ui.keyboard;
             ui_hover(&game_ui,x,y);
             int hand = ui_enabled(&game_ui,game_ui.hot) ||
                 (ui_inside(game_ui.hover) && ui_enabled(&game_ui,HINT));
             if (hand) SetCursor(LoadCursor(NULL,IDC_HAND));
-            if (ui_equal(prev,game_ui.hover) && old==game_ui.hot) return 0;
+            if (ui_equal(prev,game_ui.hover) && old==game_ui.hot && keyboard==game_ui.keyboard) return 0;
         }
         break;
     }
-    case WM_RBUTTONDOWN: ui_cancel(&game_ui); break;
+    case WM_RBUTTONDOWN:
+        if (game_ui.page == PAGE_RULES) ui_back(&game_ui);
+        else ui_cancel(&game_ui);
+        break;
     case WM_CAPTURECHANGED: ui_unpress(&game_ui); break;
     case WM_KILLFOCUS:
     case WM_CANCELMODE:
@@ -114,6 +119,10 @@ static LRESULT CALLBACK events(HWND window, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     default: return DefWindowProcW(window,msg,wp,lp);
     }
+    if (game_ui.page == PAGE_QUIT) {
+        DestroyWindow(window);
+        return 0;
+    }
     update_timer(window);
     return 0;
 }
@@ -128,7 +137,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE prev,LPSTR args,int show)
         draw_stop();
         return 1;
     }
-    ui_init(&game_ui,CLASSIC);
+    ui_start(&game_ui);
     WNDCLASSW wc = {0};
     wc.hInstance = instance;
     wc.lpfnWndProc = events;
